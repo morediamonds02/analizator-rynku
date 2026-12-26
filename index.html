@@ -38,7 +38,7 @@ td:last-child,th:last-child{text-align:right}
 p{margin:8px 0}
 a{color:#8fc3ff}
 nav{display:flex;gap:6px;margin-bottom:12px;position:sticky;top:0;background:var(--bg);padding:6px 0;z-index:2}
-nav button{background:#2a3645;color:var(--txt);font-size:15px;padding:6px}
+nav button{background:#2a3645;color:var(--txt);font-size:14px;padding:6px 2px}
 nav button[aria-pressed=true]{background:var(--acc);color:#1b1503}
 button.buy{background:var(--up);color:#04231a}button.sell{background:var(--down);color:#330d05}
 .big{font-size:27px;font-weight:750;font-variant-numeric:tabular-nums}
@@ -51,11 +51,10 @@ button.buy{background:var(--up);color:#04231a}button.sell{background:var(--down)
 <body>
 <main>
 <h1>Analizator rynku</h1>
-<nav><button data-tab="A">Analiza</button><button data-tab="D">Konto demo</button><button data-tab="U">Ustawienia</button></nav>
+<nav><button data-tab="A">Analiza</button><button data-tab="P">Prognoza</button><button data-tab="D">Demo</button><button data-tab="U">Ustawienia</button></nav>
 <div id="warn" class="warn" role="status"></div>
 
-<div id="tabA">
-<section>
+<section id="market">
   <div class="row">
     <div><label for="pair">Rynek</label><select id="pair"></select></div>
     <div><label for="tf">Świeca</label><select id="tf"><option value="15min">15 min</option><option value="1h" selected>1 godz.</option><option value="4h">4 godz.</option><option value="1day">1 dzień</option></select></div>
@@ -63,6 +62,21 @@ button.buy{background:var(--up);color:#04231a}button.sell{background:var(--down)
   <div class="row gap"><button id="go">Analizuj</button><button id="scan" class="sec">Skanuj krypto</button></div>
   <p class="small" id="status"></p>
 </section>
+
+<div id="tabP" hidden>
+<section>
+  <div id="fsig" class="sig dim">–</div>
+  <p id="fp"></p>
+  <p class="small" id="fw"></p>
+</section>
+<section><h2>Prawdopodobny zakres ceny</h2><div id="frange"></div></section>
+<section><h2>Sprawdzian modelu</h2><ul id="ftest"></ul><p class="small" id="fnote"></p></section>
+<section><h2>Jak czytać prognozę</h2>
+  <p class="small">Model uczy się na dawnych świecach tego rynku, a potem jest sprawdzany na nowszych, których nie widział. Kierunek pokazuje dopiero wtedy, gdy zda wszystkie punkty sprawdzianu. Najczęściej zobaczysz „Brak wiarygodnej prognozy” i to jest normalne.</p>
+  <p class="small">Nawet zdany sprawdzian nie gwarantuje zysku. Model nie zna wiadomości, np. decyzji banków centralnych.</p></section>
+</div>
+
+<div id="tabA">
 <section>
   <div id="sig" class="sig">–</div>
   <div id="price" class="price"></div>
@@ -199,6 +213,60 @@ async function fresh(p){ // świeży kurs do zlecenia
   const c=(await candles(p,"1min",0,5)).at(-1);if(!c||Date.now()-c.t>10*6e4)throw Error("Brak świeżego kursu "+p+". Rynek może być zamknięty (święto).");
   px[p]={v:c.c,at:Date.now()};return c.c}
 
+/* ---------- prognoza ---------- */
+const H=12,EDGE=.04,Z=2.33,MINN=40; // horyzont, minimalna przewaga, surowość testu (99%), minimum prób
+const mean=a=>a.reduce((x,y)=>x+y,0)/a.length;
+const quant=(a,q)=>{const b=[...a].sort((x,y)=>x-y);return b[Math.min(b.length-1,Math.floor(q*b.length))]};
+function feats(b,k){const A=k.atr.map((a,i)=>Math.max(a,k.c[i]*1e-6)),slow=ema(A,100);
+  return b.map((x,i)=>{if(i<WARM)return null;const a=A[i],c=k.c,h=new Date(x.t).getUTCHours()/24*2*Math.PI;
+    return[(c[i]-k.e20[i])/a,(k.e20[i]-k.e50[i])/a,(c[i]-k.e200[i])/a/3,(k.rsi[i]-50)/15,(k.macd[i]-k.ms[i])/a*3,(c[i]-c[i-1])/a,(c[i]-c[i-3])/a/1.7,(c[i]-c[i-12])/a/3.5,Math.log(a/slow[i])*3,Math.sin(h),Math.cos(h)]
+      .map(v=>Math.max(-4,Math.min(4,v)))})}
+// regresja logistyczna z silnym hamulcem, żeby model nie był zbyt pewny siebie
+function fit(X,y,l2=.05){const n=X.length,d=X[0].length,mu=Array(d).fill(0),sd=Array(d).fill(0);
+  X.forEach(x=>x.forEach((v,j)=>mu[j]+=v/n));X.forEach(x=>x.forEach((v,j)=>sd[j]+=(v-mu[j])**2/n));for(let j=0;j<d;j++)sd[j]=Math.sqrt(sd[j])||1;
+  const M=new Float64Array(n*d);X.forEach((x,i)=>x.forEach((v,j)=>M[i*d+j]=(v-mu[j])/sd[j]));
+  const w=new Float64Array(d),g=new Float64Array(d);
+  for(let it=0;it<150;it++){g.fill(0);for(let i=0;i<n;i++){let z=0;for(let j=0;j<d;j++)z+=w[j]*M[i*d+j];const e=1/(1+Math.exp(-z))-y[i];for(let j=0;j<d;j++)g[j]+=e*M[i*d+j]}
+    for(let j=0;j<d;j++)w[j]-=.4*(g[j]/n+l2*w[j])}
+  return x=>{let z=0;for(let j=0;j<d;j++)z+=w[j]*(x[j]-mu[j])/sd[j];return 1/(1+Math.exp(-z))}}
+function forecast(b,p){const k=calc(b),F=feats(b,k),n=b.length,lastY=n-1-H;
+  const mv=i=>b[i+H].c/b[i+1].o-1,A=i=>Math.max(k.atr[i],k.c[i]*1e-6)/k.c[i];
+  const train=e=>{const X=[],y=[],r=[];for(let i=WARM;i<=e-H;i++){X.push(F[i]);y.push(mv(i)>0?1:0);r.push(Math.abs(b[i+H].c/b[i].c-1)/A(i))}return{f:fit(X,y),q:quant(r,.9)}};
+  // średnia z 3 świec: prognoza nie skacze przy każdej nowej
+  const smooth=(f,i)=>(f(F[i])+f(F[i-1])+f(F[i-2]))/3;
+  const from=Math.floor(WARM+(n-WARM)*.5),step=Math.ceil((lastY-from+1)/5),T=[];let cov=0,cn=0;
+  for(let s=from;s<=lastY;s+=step){const m=train(s-1);
+    for(let i=s;i<Math.min(s+step,lastY+1);i++){if((i-from)%H)continue; // próby nie nachodzą na siebie
+      const pr=smooth(m.f,i),e=b[i+1].o;cn++;if(Math.abs(b[i+H].c/b[i].c-1)<=m.q*A(i))cov++;
+      if(Math.abs(pr-.5)>=EDGE){const sd=pr>.5?1:-1;T.push({ok:sd*mv(i)>0,r:100*(sd*mv(i)-2*half(p,e)/e)})}}}
+  const N=T.length,win=T.filter(t=>t.ok).length,hr=N?win/N:0,avg=N?mean(T.map(t=>t.r)):0,sd=N>1?Math.sqrt(T.reduce((a,t)=>a+(t.r-avg)**2,0)/(N-1)):0;
+  const lowH=N?hr-Z*Math.sqrt(.25/N):0,lowR=N>1?avg-Z*sd/Math.sqrt(N):-1;
+  const m=train(n-1),pr=smooth(m.f,n-1),pass=[N>=MINN,lowH>.5,lowR>0];
+  return{pr,N,win,hr,avg,pass,ok:pass.every(Boolean),side:pass.every(Boolean)&&Math.abs(pr-.5)>=EDGE?(pr>.5?1:-1):0,w:m.q*A(n-1),cov:cov/cn,cn,c:k.c[n-1],end:b[n-1].t,total:n}}
+async function longHist(p,tf){let a=[];if(isFx(p))a=await candles(p,tf,0,5000);else{let cur=Date.now()-10000*MS[tf];
+    for(let q=0;q<11;q++){const c=await candles(p,tf,cur,1000);a.push(...c);if(c.length<1000)break;cur=c.at(-1).t+MS[tf]}}
+  return a.filter(x=>x.t+MS[tf]<=Date.now())}
+let fTok=0,fCache={};
+async function fore(){const my=++fTok,p=$("pair").value,tf=$("tf").value,key=p+tf;
+  const clear=(t,d)=>{$("fsig").textContent=t;$("fsig").className="sig dim";$("fp").textContent=d;["fw","fnote"].forEach(i=>$(i).textContent="");$("frange").replaceChildren();$("ftest").replaceChildren()};
+  let r=fCache[key];
+  if(!r||Date.now()>=r.end+2*MS[tf]&&Date.now()-r.at>3e5){clear("Uczę się…","Pobieram kilka tysięcy świec i sprawdzam model.");
+    try{const b=await longHist(p,tf);if(my!==fTok)return;if(b.length<1500)throw Error("Za mało historii tego rynku. Wybierz krótszą świecę.");
+      await new Promise(q=>setTimeout(q,30));r=forecast(b,p);r.at=Date.now();fCache[key]=r}
+    catch(e){if(my===fTok)clear("Brak danych",e.message);return}}
+  if(my!==fTok)return;
+  const up=Math.round(100*r.pr),dur={"15min":"3 godziny","1h":"12 godzin","4h":"2 dni","1day":"12 dni"}[tf]+(isFx(p)?" handlu":"");
+  $("fsig").textContent=r.side>0?"▲ Lekka przewaga wzrostu":r.side<0?"▼ Lekka przewaga spadku":"● Brak wiarygodnej prognozy";$("fsig").className="sig "+(r.side>0?"up":r.side<0?"down":"dim");
+  $("fp").textContent=r.side?"Szansa wzrostu "+up+"%, spadku "+(100-up)+"%. To nadal niepewne.":r.ok?"Model zdał sprawdzian, ale teraz nie widzi wyraźnego kierunku ("+up+"% na wzrost).":"Model nie zdał sprawdzianu, więc nie podaję kierunku. Jego niepotwierdzony wynik to "+up+"% na wzrost.";
+  $("fw").textContent=p+", najbliższe 12 świec, czyli ok. "+dur+". Liczone od "+dt(r.end+MS[tf])+".";
+  $("frange").replaceChildren(kv("Górna granica",num(r.c*(1+r.w))),kv("Cena przy liczeniu",num(r.c)),kv("Dolna granica",num(r.c*(1-r.w))),
+    el("p","small","Cel: cena za 12 świec trafia w ten zakres 9 na 10 razy. W sprawdzianie trafiała w "+Math.round(100*r.cov)+"% z "+r.cn+" prób. Po drodze może wyjść poza zakres."));
+  const li=(ok,t)=>{const e=el("li");e.append(el("b",ok?"up":"down",ok?"✓":"✗"),el("span","",t));return e};
+  $("ftest").replaceChildren(li(r.pass[0],"Prób z wyraźnym kierunkiem: "+r.N+" (potrzeba co najmniej "+MINN+")"),
+    li(r.pass[1],r.N?"Trafność: "+Math.round(100*r.hr)+"% ("+r.win+" z "+r.N+"). Musi być wyraźnie lepsza niż rzut monetą":"Trafność: brak prób"),
+    li(r.pass[2],r.N?"Średni wynik po kosztach: "+(r.avg>0?"+":"")+nf(r.avg,2)+"%. Musi być wyraźnie powyżej zera":"Wynik po kosztach: brak prób"));
+  $("fnote").textContent="Nauka i test na "+nf(r.total,0)+" świecach. „Wyraźnie” znaczy, że przypadek jest mało prawdopodobny (poziom 99%)."}
+
 /* ---------- konto demo ---------- */
 const blank=c=>({start:c,bal:c,pos:[],hist:[],id:1});
 function read(){try{const a=JSON.parse(store.get("rynek_demo"));if(a&&isFinite(a.bal)&&Array.isArray(a.pos)&&Array.isArray(a.hist))return a}catch(e){}return blank(10000)}
@@ -248,7 +316,7 @@ async function open(side){if(ordering)return;const d=last,m=+$("stake").value.re
   try{const v=await fresh(d.p);if(m>freeCash())throw Error("Za mało wolnych środków.");
     const o={id:acc.id++,p:d.p,side,m,lev,e:v+side*half(d.p,v),px:v,sl:s?v-side*s*d.atr:0,tp:t?v+side*t*d.atr:0,t:Date.now(),chk:Math.ceil(Date.now()/6e4)*6e4};
     if(o.sl<0)o.sl=0;if(o.tp<0)o.tp=0;
-    acc.pos.push(o);persist();account();say((side>0?"Kupiono ":"Sprzedano ")+d.p+" po "+num(o.e)+". Pozycja jest w zakładce Konto demo.")}
+    acc.pos.push(o);persist();account();say((side>0?"Kupiono ":"Sprzedano ")+d.p+" po "+num(o.e)+". Pozycja jest w zakładce Demo.")}
   catch(e){say(e.message)}ordering=false;setBtn()}
 async function closeIt(o,b){b.disabled=true;try{const v=await fresh(o.p);if(acc.pos.includes(o))shut(o,v,"zamknięta ręcznie",Date.now());$("dmsg").textContent=""}catch(e){$("dmsg").textContent=e.message}account(true)}
 const say=t=>{$("omsg").textContent=t};
@@ -295,7 +363,7 @@ function show(p,tf,d){const k=calc(d.b),i=d.b.length-1,P=parts(k,i),s=score(k,i)
   const box=$("test");box.replaceChildren();if(!r.n)box.textContent="Za mało sygnałów w tym okresie.";else{
     const q=el("p");q.style.marginTop=0;q.append("Trafione: ",el("b","",r.win+" z "+r.n)," ("+Math.round(100*r.win/r.n)+"%). Średni wynik: ",el("b",cls(r.avg),(r.avg>0?"+":"")+nf(r.avg,3)+"%")," na sygnał, bez dźwigni.");
     box.append(q,el("p","small","Wejście po sygnale, wyjście po "+HOLD+" świecach, po odjęciu kosztów. "+(r.n<30?"To mała próba, więc wynik może być przypadkiem. ":"")+"Przeszłość nie gwarantuje przyszłości."))}
-  draw(d.b,k);risk()}
+  if(cur==="A")draw(d.b,k);risk()}
 function draw(b,k){const cv=$("chart"),W=cv.clientWidth,H=cv.clientHeight,R=devicePixelRatio||1;cv.width=W*R;cv.height=H*R;
   const g=cv.getContext("2d");g.scale(R,R);const n=Math.min(70,b.length),s=b.length-n,v=b.slice(s),right=56;
   let hi=Math.max(...v.map(x=>x.h)),lo=Math.min(...v.map(x=>x.l));
@@ -309,6 +377,7 @@ function draw(b,k){const cv=$("chart"),W=cv.clientWidth,H=cv.clientHeight,R=devi
 
 
 function empty(msg){last=null;$("warn").textContent=msg;$("sig").textContent="Brak danych";$("sig").className="sig dim";["price","when","atr","risk","test"].forEach(i=>$(i).textContent="");$("why").replaceChildren();const c=$("chart");c.width=c.width}
+const both=()=>{run();if(cur==="P")fore()};
 let runAt=0;
 async function run(){const my=++token,p=$("pair").value,tf=$("tf").value;runAt=Date.now();$("status").textContent="Pobieram kursy…";if(last&&(last.p!==p||last.tf!==tf))empty("");
   try{const d=await load(p,tf);if(my!==token)return;show(p,tf,d);$("status").textContent="Pobrano "+new Date().toLocaleTimeString("pl-PL")+". Analiza odświeża się co 5 min."}
@@ -318,13 +387,14 @@ async function scan(){if(scanning)return;scanning=true;$("scan").disabled=true;$
     try{const d=await load(p,tf),k=calc(d.b),s=score(k,d.b.length-1),w=word(side(s));a.textContent=w[0];a.className=w[1];z.textContent=(s>0?"+":"")+s}
     catch(e){a.textContent=e.message;a.className="dim";z.textContent="–";if(/imit|klucz|połączenia|ogranicza/.test(e.message))break}}
   scanning=false;$("scan").disabled=false;$("scanBox").scrollIntoView({behavior:"smooth"})}
-function tab(x){["A","D","U"].forEach(t=>{$("tab"+t).hidden=t!==x;document.querySelector("[data-tab="+t+"]").setAttribute("aria-pressed",t===x)});scrollTo(0,0);if(x==="A"&&last)draw(last.b,last.k);keyInfo()}
+let cur="A";
+function tab(x){cur=x;$("market").hidden=x!=="A"&&x!=="P";$("scan").hidden=x!=="A";["A","P","D","U"].forEach(t=>{$("tab"+t).hidden=t!==x;document.querySelector("[data-tab="+t+"]").setAttribute("aria-pressed",t===x)});scrollTo(0,0);if(x==="A"&&last)draw(last.b,last.k);if(x==="P")fore();keyInfo()}
 const keyInfo=()=>{$("kst").textContent=getKey()?"✓ Klucz jest zapisany.":"Brak klucza. Forex jest wyłączony.";$("kst").className=getKey()?"up":"dim"};
 
 /* ---------- start ---------- */
 [["Krypto",CR],["Forex",Object.keys(FX)]].forEach(([n,l])=>{const g=document.createElement("optgroup");g.label=n;g.append(...l.map(p=>new Option(p,p)));$("pair").append(g)});
 document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>tab(b.dataset.tab));
-$("go").onclick=run;$("scan").onclick=scan;$("tf").onchange=run;$("pair").onchange=()=>{levs();say("");run()};
+$("go").onclick=both;$("scan").onclick=scan;$("tf").onchange=both;$("pair").onchange=()=>{levs();say("");both()};
 ["stake","lev","sl","tp"].forEach(i=>$(i).oninput=risk);
 $("buy").onclick=()=>open(1);$("sell").onclick=()=>open(-1);
 $("save").onclick=()=>{const k=$("key").value.trim();if(!k)return;memKey=k;store.set("td_key",k);$("key").value="";keyInfo();if(isFx($("pair").value))run()};
@@ -334,7 +404,7 @@ addEventListener("resize",()=>last&&!$("tabA").hidden&&draw(last.b,last.k));
 addEventListener("storage",e=>{if(e.key==="rynek_demo"){acc=read();account(true)}});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden){poll();if(Date.now()-runAt>3e5)run()}});
 levs();tab("A");account(true);run();poll();
-setInterval(poll,5000);setInterval(()=>{if(!document.hidden&&Date.now()-runAt>3e5)run()},15e3);
+setInterval(poll,5000);setInterval(()=>{if(!document.hidden&&Date.now()-runAt>3e5)both()},15e3);
 </script>
 </body>
 </html>
