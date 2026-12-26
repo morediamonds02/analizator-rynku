@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Analizator rynku + demo</title>
+<style>
+:root{--bg:#10151c;--card:#1a222d;--line:#2c3847;--txt:#e9eef4;--dim:#9dabbb;--up:#3ecf9a;--down:#ff8066;--acc:#f2c14e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.45 system-ui,sans-serif}
+main{max-width:720px;margin:0 auto;padding:16px 14px 40px}
+h1{font-size:21px;margin:0 0 12px}
+h2{font-size:16px;margin:0 0 10px}
+section{background:var(--card);border-radius:12px;padding:14px;margin-bottom:12px}
+.row{display:flex;gap:8px}
+.row>*{flex:1;min-width:0}
+label{font-size:13px;color:var(--dim)}
+select,input,button{width:100%;min-height:46px;font:inherit;border-radius:9px;border:1px solid var(--line);background:#111923;color:var(--txt);padding:8px 10px}
+button{background:var(--acc);color:#1b1503;border:0;font-weight:650;cursor:pointer}
+button.sec{background:#2a3645;color:var(--txt)}
+button:disabled{opacity:.5}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #7db7ff}
+.sig{font-size:25px;font-weight:750;line-height:1.2}
+.up{color:var(--up)}.down{color:var(--down)}.dim{color:var(--dim)}
+.small{font-size:13px;color:var(--dim)}
+.price{font-size:18px;font-variant-numeric:tabular-nums}
+.warn{background:#3a2e12;color:#ffdf94;border-radius:9px;padding:10px;font-size:14px;margin-bottom:12px}
+.warn:empty{display:none}
+canvas{width:100%;height:270px;display:block}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:15px}
+li:first-child{border:0}
+li b{flex:0 0 26px;text-align:center}
+table{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}
+td,th{padding:9px 4px;border-top:1px solid var(--line);text-align:left}
+th{font-size:13px;color:var(--dim);font-weight:500;border:0}
+td:last-child,th:last-child{text-align:right}
+p{margin:8px 0}
+a{color:#8fc3ff}
+nav{display:flex;gap:6px;margin-bottom:12px;position:sticky;top:0;background:var(--bg);padding:6px 0;z-index:2}
+nav button{background:#2a3645;color:var(--txt);font-size:15px;padding:6px}
+nav button[aria-pressed=true]{background:var(--acc);color:#1b1503}
+button.buy{background:var(--up);color:#04231a}button.sell{background:var(--down);color:#330d05}
+.big{font-size:27px;font-weight:750;font-variant-numeric:tabular-nums}
+.pos{border-top:1px solid var(--line);padding:12px 0}.pos:first-child{border:0;padding-top:0}
+.pos button{margin-top:8px}
+.kv{display:flex;justify-content:space-between;gap:10px;font-size:15px;font-variant-numeric:tabular-nums}
+.gap{margin-top:10px}[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>Analizator rynku</h1>
+<nav><button data-tab="A">Analiza</button><button data-tab="D">Konto demo</button><button data-tab="U">Ustawienia</button></nav>
+<div id="warn" class="warn" role="status"></div>
+
+<div id="tabA">
+<section>
+  <div class="row">
+    <div><label for="pair">Rynek</label><select id="pair"></select></div>
+    <div><label for="tf">Świeca</label><select id="tf"><option value="15min">15 min</option><option value="1h" selected>1 godz.</option><option value="4h">4 godz.</option><option value="1day">1 dzień</option></select></div>
+  </div>
+  <div class="row gap"><button id="go">Analizuj</button><button id="scan" class="sec">Skanuj krypto</button></div>
+  <p class="small" id="status"></p>
+</section>
+<section>
+  <div id="sig" class="sig">–</div>
+  <div id="price" class="price"></div>
+  <p class="small" id="when"></p>
+  <canvas id="chart" role="img" aria-label="Wykres świecowy ze średnimi"></canvas>
+  <p class="small"><span style="color:#f2c14e">■</span> średnia EMA 20 &nbsp; <span style="color:#7db7ff">■</span> średnia EMA 50</p>
+</section>
+<section id="order">
+  <h2>Transakcja demo</h2>
+  <div class="row">
+    <div><label for="stake">Wkład (USD)</label><input id="stake" type="number" inputmode="decimal" min="1" value="100"></div>
+    <div><label for="lev">Dźwignia</label><select id="lev"></select></div>
+  </div>
+  <div class="row gap">
+    <div><label for="sl">Stop loss</label><select id="sl"><option value="0">brak</option><option value="1">1 × ATR</option><option value="2" selected>2 × ATR</option><option value="3">3 × ATR</option></select></div>
+    <div><label for="tp">Take profit</label><select id="tp"><option value="0">brak</option><option value="2">2 × ATR</option><option value="3" selected>3 × ATR</option><option value="5">5 × ATR</option></select></div>
+  </div>
+  <p class="small" id="risk"></p>
+  <div class="row"><button id="buy" class="buy">Kup</button><button id="sell" class="sell">Sprzedaj</button></div>
+  <p class="small" id="omsg" role="status"></p>
+</section>
+<section><h2>Skąd ten wynik</h2><ul id="why"></ul></section>
+<section><h2>Zmienność (ATR)</h2><p id="atr" style="margin:0"></p></section>
+<section><h2>Jak te sygnały działały wcześniej</h2><div id="test"></div></section>
+<section id="scanBox" hidden><h2>Skan rynku</h2><table><thead><tr><th>Rynek</th><th>Sygnał</th><th>Punkty</th></tr></thead><tbody id="scanT"></tbody></table></section>
+</div>
+
+<div id="tabD" hidden>
+<section>
+  <span class="small">Wartość konta (wirtualne USD)</span>
+  <div id="eq" class="big"></div><div id="eqd"></div>
+  <div class="gap"><div class="kv"><span class="dim">Wolne środki</span><span id="free"></span></div>
+  <div class="kv"><span class="dim">Zamknięte transakcje</span><span id="cnt"></span></div>
+  <div class="kv"><span class="dim">Zyskowne</span><span id="wr"></span></div>
+  <div class="kv"><span class="dim">Średnio na transakcję</span><span id="avg"></span></div></div>
+</section>
+<section><h2>Otwarte pozycje</h2><div id="poss"></div><p class="small" id="dmsg" role="status"></p></section>
+<section><h2>Historia</h2><div id="hist"></div></section>
+</div>
+
+<div id="tabU" hidden>
+<section>
+  <h2>Klucz do kursów Forex</h2>
+  <p class="small">Krypto działa bez klucza (Binance). Do Forex załóż darmowe konto na <a href="https://twelvedata.com/register" target="_blank" rel="noopener">twelvedata.com</a>, skopiuj „API key” i wklej go tutaj. Klucz zapisuje się tylko w tej przeglądarce i trafia wyłącznie do Twelve Data. Nie wpisuj go do kodu na GitHubie.</p>
+  <p id="kst"></p>
+  <input id="key" type="password" autocomplete="off" aria-label="Klucz API" placeholder="Wklej klucz API">
+  <div class="row gap"><button id="save">Zapisz klucz</button><button id="del" class="sec">Usuń klucz</button></div>
+</section>
+<section>
+  <h2>Konto demo od nowa</h2>
+  <p class="small">Usuwa pozycje i historię demo.</p>
+  <label for="cap">Kapitał startowy (USD)</label><input id="cap" type="number" inputmode="decimal" min="10" value="10000">
+  <button id="reset" class="sec gap">Zacznij od nowa</button>
+</section>
+<section>
+  <h2>Jak liczy demo</h2>
+  <p class="small">Koszt krypto: 0,1% przy otwarciu i 0,1% przy zamknięciu. Koszt Forex: przyjęty spread. Opłat za trzymanie pozycji przez noc nie ma, więc prawdziwy wynik byłby zwykle trochę gorszy.</p>
+  <p class="small">Pozycja zamyka się sama po stracie połowy wkładu, po stop lossie albo take proficie. Gdy strona była zamknięta, program po powrocie sprawdza kursy z tego czasu. Jeśli w jednej świecy padły oba poziomy, przyjmuje gorszy.</p>
+</section>
+</div>
+
+<p class="small">Pieniądze w demo są wirtualne, a program nie łączy się z brokerem. Sygnały powstają z przeszłych kursów i często się mylą. To nie jest porada inwestycyjna.</p>
+</main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+// Forex: [wielkość pipsa, spread w pipsach, maks. dźwignia]
+const FX={"EUR/USD":[.0001,1,30],"GBP/USD":[.0001,1.5,30],"USD/JPY":[.01,1.5,30],"USD/CHF":[.0001,1.5,30],"AUD/USD":[.0001,1.5,20],"USD/PLN":[.0001,25,20]};
+const CR=["BTC","ETH","SOL","XRP","BNB","ADA","DOGE","LINK"].map(x=>x+"/USDT");
+const isFx=p=>p in FX, sym=p=>p.replace("/","");
+const MS={"1min":6e4,"15min":9e5,"1h":36e5,"4h":144e5,"1day":864e5}, BI={"1min":"1m","15min":"15m","1h":"1h","4h":"4h","1day":"1d"};
+const HOLD=12,NEED=3,WARM=200;
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{v===null?localStorage.removeItem(k):localStorage.setItem(k,v);return true}catch(e){return false}}};
+let memKey="",last=null,token=0,polling=false,ordering=false,scanning=false,px={};
+const getKey=()=>store.get("td_key")||memKey;
+
+/* ---------- wskaźniki ---------- */
+function ema(a,n){const k=2/(n+1),o=[];let p=a[0];for(let i=0;i<a.length;i++){p=i?a[i]*k+p*(1-k):a[0];o.push(p)}return o}
+function rsi(c,n=14){const o=Array(c.length).fill(50);let g=0,l=0;
+  for(let i=1;i<c.length;i++){const d=c[i]-c[i-1],u=Math.max(d,0),w=Math.max(-d,0);
+    if(i<=n){g+=u/n;l+=w/n}else{g=(g*(n-1)+u)/n;l=(l*(n-1)+w)/n}
+    if(i>=n)o[i]=g+l===0?50:100*g/(g+l)}return o}
+function atr(b,n=14){const o=[];let p=0;b.forEach((x,i)=>{const t=i?Math.max(x.h-x.l,Math.abs(x.h-b[i-1].c),Math.abs(x.l-b[i-1].c)):x.h-x.l;
+  p=i<n?(p*i+t)/(i+1):(p*(n-1)+t)/n;o.push(p)});return o}
+function calc(b){const c=b.map(x=>x.c),e12=ema(c,12),e26=ema(c,26),macd=c.map((_,i)=>e12[i]-e26[i]);
+  return{c,e20:ema(c,20),e50:ema(c,50),e200:ema(c,200),rsi:rsi(c),macd,ms:ema(macd,9),atr:atr(b)}}
+
+/* Punkty: dodatnie = za kupnem, ujemne = za sprzedażą. Zakres od -5 do 5. */
+function parts(k,i){const c=k.c[i],r=k.rsi[i],out=[];
+  out.push([c>k.e200[i]?1:-1,"Trend długi: cena "+(c>k.e200[i]?"powyżej":"poniżej")+" średniej EMA 200"]);
+  out.push([k.e20[i]>k.e50[i]?1:-1,"Trend krótki: EMA 20 "+(k.e20[i]>k.e50[i]?"powyżej":"poniżej")+" EMA 50"]);
+  out.push([k.macd[i]>k.ms[i]?1:-1,"Impet: MACD "+(k.macd[i]>k.ms[i]?"powyżej":"poniżej")+" linii sygnału"]);
+  out.push([c>k.e20[i]?1:-1,"Cena "+(c>k.e20[i]?"powyżej":"poniżej")+" EMA 20"]);
+  const t=r.toFixed(0);
+  out.push(r>=70?[-1,"RSI "+t+": rynek mocno wykupiony, większe ryzyko cofnięcia"]:r<=30?[1,"RSI "+t+": rynek mocno wyprzedany, możliwe odbicie"]:[0,"RSI "+t+": neutralnie"]);
+  return out}
+const score=(k,i)=>parts(k,i).reduce((s,p)=>s+p[0],0);
+const side=s=>s>=NEED?1:s<=-NEED?-1:0;
+
+/* Historia: wejście na otwarciu następnej świecy, wyjście po HOLD świecach, wynik w % po kosztach */
+function backtest(b,k,p){const r=[];let prev=side(score(k,WARM-1));
+  for(let i=WARM;i<b.length;i++){const s=side(score(k,i));
+    if(s&&s!==prev&&i+HOLD<b.length){const e=b[i+1].o;r.push(100*(s*(b[i+HOLD].c-e)-2*half(p,e))/e);i+=HOLD-1;prev=side(score(k,i));continue}
+    prev=s}
+  return{n:r.length,win:r.filter(x=>x>0).length,avg:r.length?r.reduce((a,x)=>a+x,0)/r.length:0}}
+
+/* ---------- kursy ---------- */
+const nyF=new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",weekday:"short",hour:"numeric",hourCycle:"h23"});
+// Forex działa od niedzieli 17:00 do piątku 17:00 czasu Nowego Jorku
+function fxOpen(t){const o={};nyF.formatToParts(t).forEach(x=>o[x.type]=x.value);const h=+o.hour,d=o.weekday;return !(d==="Sat"||d==="Fri"&&h>=17||d==="Sun"&&h<17)}
+const half=(p,x)=>isFx(p)?FX[p][0]*FX[p][1]/2:x*.001;
+let used=[];
+async function td(params){const key=getKey();if(!key)throw Error("Do kursów Forex potrzebny jest darmowy klucz. Dodaj go w zakładce Ustawienia. Krypto działa bez klucza.");
+  used=used.filter(t=>Date.now()-t<61e3);if(used.length>=8)throw Error("Limit 8 zapytań Forex na minutę. Odczekaj chwilę.");used.push(Date.now());
+  let j;try{j=await(await fetch("https://api.twelvedata.com/time_series?"+new URLSearchParams({...params,timezone:"UTC",order:"asc",apikey:key}))).json()}
+  catch(e){throw Error("Brak połączenia z Twelve Data. Sprawdź internet.")}
+  if(j.code===401)throw Error("Twelve Data odrzuciło klucz. Sprawdź go w Ustawieniach.");
+  if(j.code===429)throw Error("Wykorzystany limit Twelve Data (8 na minutę, 800 na dobę).");
+  if(!Array.isArray(j.values))throw Error("Twelve Data: "+(j.message||"brak danych."));
+  return j.values.map(v=>({t:Date.parse(v.datetime.replace(" ","T")+(v.datetime.length>10?"Z":"T00:00:00Z")),o:+v.open,h:+v.high,l:+v.low,c:+v.close}))
+    .filter(x=>isFinite(x.t+x.o+x.h+x.l+x.c)&&fxOpen(x.t)).sort((a,b)=>a.t-b.t)}
+async function bn(path,params){let r;for(const h of["https://data-api.binance.vision","https://api.binance.com"]){try{r=await fetch(h+path+"?"+new URLSearchParams(params));if(r.ok)return await r.json()}catch(e){}}
+  throw Error(r&&(r.status===429||r.status===418)?"Binance chwilowo ogranicza zapytania. Odczekaj minutę.":"Brak połączenia z Binance. Sprawdź internet.")}
+async function candles(p,iv,start,n){
+  if(isFx(p)){const q={symbol:p,interval:iv,outputsize:n};if(start){const f=t=>new Date(t).toISOString().slice(0,19).replace("T"," ");q.start_date=f(start);q.end_date=f(Math.min(start+n*MS[iv],Date.now()+6e4))}return td(q)}
+  const q={symbol:sym(p),interval:BI[iv],limit:Math.min(n,1000)};if(start)q.startTime=start;
+  return(await bn("/api/v3/klines",q)).map(k=>({t:k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4]}))}
+async function cryptoPrices(){const j=await bn("/api/v3/ticker/price",{symbols:JSON.stringify(CR.map(sym))});
+  j.forEach(x=>{const p=CR.find(c=>sym(c)===x.symbol);if(p&&+x.price>0)px[p]={v:+x.price,at:Date.now()}})}
+async function fresh(p){ // świeży kurs do zlecenia
+  if(!isFx(p)){await cryptoPrices();return px[p].v}
+  if(!fxOpen(Date.now()))throw Error("Rynek Forex jest teraz zamknięty. Otwiera się w niedzielę wieczorem.");
+  if(px[p]&&Date.now()-px[p].at<15e3)return px[p].v;
+  const c=(await candles(p,"1min",0,5)).at(-1);if(!c||Date.now()-c.t>10*6e4)throw Error("Brak świeżego kursu "+p+". Rynek może być zamknięty (święto).");
+  px[p]={v:c.c,at:Date.now()};return c.c}
+
+/* ---------- konto demo ---------- */
+const blank=c=>({start:c,bal:c,pos:[],hist:[],id:1});
+function read(){try{const a=JSON.parse(store.get("rynek_demo"));if(a&&isFinite(a.bal)&&Array.isArray(a.pos)&&Array.isArray(a.hist))return a}catch(e){}return blank(10000)}
+let acc=read(),saved=true;
+function persist(){saved=store.set("rynek_demo",JSON.stringify(acc));if(!saved)$("dmsg").textContent="Ta przeglądarka nie pozwala zapisać konta. Po zamknięciu strony demo zniknie."}
+// wynik w USD; dla par USD/XXX zysk powstaje w drugiej walucie i jest przeliczany
+function pnl(o,mid){const x=mid-o.side*half(o.p,mid),d=o.side*(x-o.e);return o.m*o.lev*d/(o.p.startsWith("USD/")?x:o.e)}
+function liqMid(o){const r=.5/o.lev,x=o.p.startsWith("USD/")?o.e/(1+o.side*r):o.e*(1-o.side*r);return x+o.side*half(o.p,x)}
+function shut(o,mid,why,t){const r=Math.max(pnl(o,mid),-acc.bal);acc.bal+=r;acc.pos=acc.pos.filter(x=>x!==o);
+  acc.hist.unshift({p:o.p,side:o.side,lev:o.lev,m:o.m,r,why,t});persist()}
+// sprawdza świecę: najpierw gorszy poziom
+function hit(o,c){const s=o.side,lq=liqMid(o),useSl=o.sl&&s*(o.sl-lq)>0,stop=useSl?o.sl:lq;
+  const bad=s>0?c.l:c.h,good=s>0?c.h:c.l;
+  if(s*(bad-stop)<=0){shut(o,s*(c.o-stop)<0?c.o:stop,useSl?"stop loss":"strata połowy wkładu",c.t);return true}
+  if(o.tp&&s*(good-o.tp)>=0){shut(o,o.tp,"take profit",c.t);return true}return false}
+// kursy z czasu, gdy strona była zamknięta
+async function catchUp(o){const n=isFx(o.p)?5000:1000;let cur=o.chk;
+  for(const iv of["1min","15min","4h"]){if(iv!=="1min")cur=Math.floor(cur/MS[iv])*MS[iv];
+    const cs=(await candles(o.p,iv,cur,n)).filter(c=>c.t>=cur);
+    if(!acc.pos.includes(o))return;
+    for(const c of cs)if(hit(o,c))return;
+    if(cs.length){o.px=cs.at(-1).c;cur=cs.at(-1).t}
+    else if(!isFx(o.p))break;
+    if(isFx(o.p)&&Date.now()-o.chk<n*MS[iv]||Date.now()-cur<=2*MS[iv])break}
+  o.chk=Math.max(o.chk,Math.floor(Date.now()/6e4)*6e4);persist()}
+let fxNext=0;
+async function poll(){if(polling||document.hidden)return;polling=true;
+  try{const sel=$("pair").value;
+    if(!isFx(sel)||acc.pos.some(o=>!isFx(o.p))){await cryptoPrices();
+      for(const o of acc.pos.filter(o=>!isFx(o.p))){
+        if(Date.now()-o.chk>15e4)await catchUp(o);
+        if(!acc.pos.includes(o))continue;
+        const v=px[o.p].v;o.px=v;
+        if(!hit(o,{t:Date.now(),o:v,h:v,l:v,c:v}))o.chk=Math.max(o.chk,Math.floor(Date.now()/6e4)*6e4)}
+      persist()}
+    const f=acc.pos.filter(o=>isFx(o.p));
+    if(f.length&&getKey()&&Date.now()>fxNext&&(fxOpen(Date.now())||f.some(o=>fxOpen(o.chk)))){fxNext=Date.now()+12e4;for(const o of f)await catchUp(o)}
+    if(last&&px[last.p]&&!isFx(last.p)){last.price=px[last.p].v;head()}
+    if(saved)$("dmsg").textContent=""}
+  catch(e){$("dmsg").textContent=e.message+" Wartość konta może być nieaktualna."}
+  polling=false;account();risk()}
+async function open(side){if(ordering)return;const d=last,m=+$("stake").value.replace(",","."),lev=+$("lev").value;
+  if(!d||d.p!==$("pair").value)return say("Najpierw poczekaj na analizę tego rynku.");
+  if(!(m>=1))return say("Wpisz wkład co najmniej 1 USD.");
+  if(m>freeCash())return say("Za mało wolnych środków. Masz "+usd(freeCash())+".");
+  const s=+$("sl").value,t=+$("tp").value;ordering=true;setBtn();
+  try{const v=await fresh(d.p);if(m>freeCash())throw Error("Za mało wolnych środków.");
+    const o={id:acc.id++,p:d.p,side,m,lev,e:v+side*half(d.p,v),px:v,sl:s?v-side*s*d.atr:0,tp:t?v+side*t*d.atr:0,t:Date.now(),chk:Math.ceil(Date.now()/6e4)*6e4};
+    if(o.sl<0)o.sl=0;if(o.tp<0)o.tp=0;
+    acc.pos.push(o);persist();account();say((side>0?"Kupiono ":"Sprzedano ")+d.p+" po "+num(o.e)+". Pozycja jest w zakładce Konto demo.")}
+  catch(e){say(e.message)}ordering=false;setBtn()}
+async function closeIt(o,b){b.disabled=true;try{const v=await fresh(o.p);if(acc.pos.includes(o))shut(o,v,"zamknięta ręcznie",Date.now());$("dmsg").textContent=""}catch(e){$("dmsg").textContent=e.message}account(true)}
+const say=t=>{$("omsg").textContent=t};
+const setBtn=()=>{["buy","sell"].forEach(i=>$(i).disabled=ordering)};
+
+/* ---------- widok ---------- */
+const nf=(x,a,b=a)=>x.toLocaleString("pl-PL",{minimumFractionDigits:a,maximumFractionDigits:b});
+const num=x=>nf(x,x>=1000?2:x>=20?3:x>=.5?4:5,x>=1000?2:x>=20?3:5);
+const usd=x=>nf(x,2)+" USD",sg=x=>(x>0?"+":"")+usd(x),cls=x=>x>0?"up":x<0?"down":"dim";
+const dt=t=>new Date(t).toLocaleString("pl-PL",{dateStyle:"short",timeStyle:"short"});
+const word=s=>s>0?["▲ Przewaga kupna","up"]:s<0?["▼ Przewaga sprzedaży","down"]:["● Brak wyraźnego sygnału","dim"];
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e};
+const kv=(a,b,c)=>{const e=el("div","kv");e.append(el("span","dim",a),el("span",c||"",b));return e};
+const val=o=>pnl(o,o.px||o.e),freeCash=()=>Math.max(0,acc.bal+Math.min(0,acc.pos.reduce((a,o)=>a+val(o),0))-acc.pos.reduce((a,o)=>a+o.m,0));
+let sigPos="";
+function account(force){const eq=acc.bal+acc.pos.reduce((a,o)=>a+val(o),0),d=eq-acc.start,h=acc.hist;
+  $("eq").textContent=usd(eq);$("eqd").textContent=sg(d)+" ("+(d>0?"+":"")+nf(100*d/acc.start,2)+"%) od startu";$("eqd").className=cls(d);
+  $("free").textContent=usd(freeCash());$("cnt").textContent=h.length;
+  $("wr").textContent=h.length?h.filter(x=>x.r>0).length+" z "+h.length:"–";$("avg").textContent=h.length?sg(h.reduce((a,x)=>a+x.r,0)/h.length):"–";
+  const key=acc.pos.map(o=>o.id).join()+"|"+h.length;
+  if(force||key!==sigPos){sigPos=key;
+    $("poss").replaceChildren(...(acc.pos.length?acc.pos.map(o=>{const e=el("div","pos"),t=el("div","kv"),r=el("b");r.id="r"+o.id;
+      t.append(el("b","",(o.side>0?"Kupno ":"Sprzedaż ")+o.p),r);const now=kv("Kurs teraz","");now.lastChild.id="n"+o.id;
+      const b=el("button","sec","Zamknij pozycję");b.onclick=()=>closeIt(o,b);
+      e.append(t,kv("Wkład × dźwignia",usd(o.m)+" × "+o.lev),kv("Kurs wejścia",num(o.e)),now,kv("Stop loss",o.sl?num(o.sl):"brak"),kv("Take profit",o.tp?num(o.tp):"brak"),kv("Strata połowy wkładu przy",num(liqMid(o))),b);return e}):[el("p","dim","Brak. Otwórz pierwszą transakcję w zakładce Analiza.")]));
+    $("hist").replaceChildren(...(h.length?h.slice(0,50).map(x=>{const e=el("div","pos");e.append(kv((x.side>0?"Kupno ":"Sprzedaż ")+x.p,sg(x.r),cls(x.r)),el("div","small",dt(x.t)+" · "+x.why+" · "+usd(x.m)+" × "+x.lev));return e}):[el("p","dim","Tu pojawią się zamknięte transakcje.")]))}
+  acc.pos.forEach(o=>{const r=$("r"+o.id),v=val(o);if(r){r.textContent=sg(v);r.className=cls(v);$("n"+o.id).textContent=num(o.px||o.e)}})}
+function risk(){const m=+$("stake").value,lev=+$("lev").value,s=+$("sl").value;if(!last||!(m>0)){$("risk").textContent="";return}
+  const v=last.price,l=(s?Math.min(s*last.atr/v*lev,.5):.5)*m+2*half(last.p,v)/v*m*lev;
+  $("risk").textContent="Wielkość pozycji: "+usd(m*lev)+". Przy "+(s&&s*last.atr/v*lev<.5?"stop lossie":"automatycznym zamknięciu")+" stracisz ok. "+usd(Math.min(l,m))+" z kosztami."}
+function levs(){const p=$("pair").value,mx=isFx(p)?FX[p][2]:2,old=+$("lev").value||1;$("lev").replaceChildren(...[1,2,5,10,20,30].filter(x=>x<=mx).map(x=>new Option("× "+x,x)));$("lev").value=old<=mx?old:1;
+  $("scan").textContent=isFx(p)?"Skanuj Forex":"Skanuj krypto"}
+function head(){$("price").textContent=last.p+"  "+num(last.price)+"  ·  punkty "+(last.s>0?"+":"")+last.s+" z 5"}
+async function load(p,tf){const all=await candles(p,tf,0,1000);const b=all.filter(x=>x.t+MS[tf]<=Date.now());
+  if(b.length<WARM+20)throw Error("Za mało historii "+p+" do analizy.");return{b,price:all.at(-1).c}}
+function show(p,tf,d){const k=calc(d.b),i=d.b.length-1,P=parts(k,i),s=score(k,i),w=word(side(s)),end=d.b[i].t+MS[tf];
+  last={p,tf,b:d.b,k,s,price:d.price,atr:k.atr[i]};
+  $("sig").textContent=w[0];$("sig").className="sig "+w[1];head();
+  $("when").textContent="Ostatnia zamknięta świeca: "+dt(end)+" · źródło: "+(isFx(p)?"Twelve Data":"Binance");
+  $("warn").textContent=isFx(p)&&!fxOpen(Date.now())?"Rynek Forex jest zamknięty. Widzisz ostatnie kursy sprzed zamknięcia.":Date.now()-end>Math.max(3*MS[tf],36e5)&&tf!=="1day"?"Te dane nie są świeże.":"";
+  $("why").replaceChildren(...P.map(([v,t])=>{const li=el("li");li.append(el("b",v>0?"up":v<0?"down":"dim",v>0?"+1":v<0?"−1":"0"),el("span","",t));return li}));
+  $("atr").textContent="Typowy ruch jednej świecy to ok. "+(isFx(p)?nf(k.atr[i]/FX[p][0],0)+" pipsów":nf(100*k.atr[i]/d.price,2)+"% ceny")+". Bliższy stop loss łatwo zamknie zwykły szum.";
+  const r=backtest(d.b,k,p);
+  const box=$("test");box.replaceChildren();if(!r.n)box.textContent="Za mało sygnałów w tym okresie.";else{
+    const q=el("p");q.style.marginTop=0;q.append("Trafione: ",el("b","",r.win+" z "+r.n)," ("+Math.round(100*r.win/r.n)+"%). Średni wynik: ",el("b",cls(r.avg),(r.avg>0?"+":"")+nf(r.avg,3)+"%")," na sygnał, bez dźwigni.");
+    box.append(q,el("p","small","Wejście po sygnale, wyjście po "+HOLD+" świecach, po odjęciu kosztów. "+(r.n<30?"To mała próba, więc wynik może być przypadkiem. ":"")+"Przeszłość nie gwarantuje przyszłości."))}
+  draw(d.b,k);risk()}
+function draw(b,k){const cv=$("chart"),W=cv.clientWidth,H=cv.clientHeight,R=devicePixelRatio||1;cv.width=W*R;cv.height=H*R;
+  const g=cv.getContext("2d");g.scale(R,R);const n=Math.min(70,b.length),s=b.length-n,v=b.slice(s),right=56;
+  let hi=Math.max(...v.map(x=>x.h)),lo=Math.min(...v.map(x=>x.l));
+  for(let i=s;i<b.length;i++){hi=Math.max(hi,k.e20[i],k.e50[i]);lo=Math.min(lo,k.e20[i],k.e50[i])}
+  const y=p=>12+(hi-p)/(hi-lo||1)*(H-24),step=(W-right)/n,x=i=>(i+.5)*step;
+  g.font="11px system-ui";g.textBaseline="middle";
+  for(let j=0;j<5;j++){const p=lo+(hi-lo)*j/4;g.strokeStyle="#2c3847";g.beginPath();g.moveTo(0,y(p));g.lineTo(W-right,y(p));g.stroke();g.fillStyle="#9dabbb";g.fillText(nf(p,hi>=1000?0:hi>20?2:hi>.5?4:5),W-right+6,y(p))}
+  v.forEach((c,i)=>{g.strokeStyle=g.fillStyle=c.c>=c.o?"#3ecf9a":"#ff8066";g.beginPath();g.moveTo(x(i),y(c.h));g.lineTo(x(i),y(c.l));g.stroke();
+    const t=y(Math.max(c.o,c.c));g.fillRect(x(i)-step*.33,t,step*.66,Math.max(1,y(Math.min(c.o,c.c))-t))});
+  [["e20","#f2c14e"],["e50","#7db7ff"]].forEach(([e,col])=>{g.strokeStyle=col;g.lineWidth=1.8;g.beginPath();for(let i=0;i<n;i++)g.lineTo(x(i),y(k[e][s+i]));g.stroke()})}
+
+
+function empty(msg){last=null;$("warn").textContent=msg;$("sig").textContent="Brak danych";$("sig").className="sig dim";["price","when","atr","risk","test"].forEach(i=>$(i).textContent="");$("why").replaceChildren();const c=$("chart");c.width=c.width}
+let runAt=0;
+async function run(){const my=++token,p=$("pair").value,tf=$("tf").value;runAt=Date.now();$("status").textContent="Pobieram kursy…";if(last&&(last.p!==p||last.tf!==tf))empty("");
+  try{const d=await load(p,tf);if(my!==token)return;show(p,tf,d);$("status").textContent="Pobrano "+new Date().toLocaleTimeString("pl-PL")+". Analiza odświeża się co 5 min."}
+  catch(e){if(my!==token)return;empty(e.message);$("status").textContent=""}}
+async function scan(){if(scanning)return;scanning=true;$("scan").disabled=true;$("scanBox").hidden=false;$("scanT").replaceChildren();const tf=$("tf").value,list=isFx($("pair").value)?Object.keys(FX):CR;
+  for(const p of list){const tr=$("scanT").insertRow();tr.insertCell().textContent=p;const a=tr.insertCell(),z=tr.insertCell();a.textContent="…";
+    try{const d=await load(p,tf),k=calc(d.b),s=score(k,d.b.length-1),w=word(side(s));a.textContent=w[0];a.className=w[1];z.textContent=(s>0?"+":"")+s}
+    catch(e){a.textContent=e.message;a.className="dim";z.textContent="–";if(/imit|klucz|połączenia|ogranicza/.test(e.message))break}}
+  scanning=false;$("scan").disabled=false;$("scanBox").scrollIntoView({behavior:"smooth"})}
+function tab(x){["A","D","U"].forEach(t=>{$("tab"+t).hidden=t!==x;document.querySelector("[data-tab="+t+"]").setAttribute("aria-pressed",t===x)});scrollTo(0,0);if(x==="A"&&last)draw(last.b,last.k);keyInfo()}
+const keyInfo=()=>{$("kst").textContent=getKey()?"✓ Klucz jest zapisany.":"Brak klucza. Forex jest wyłączony.";$("kst").className=getKey()?"up":"dim"};
+
+/* ---------- start ---------- */
+[["Krypto",CR],["Forex",Object.keys(FX)]].forEach(([n,l])=>{const g=document.createElement("optgroup");g.label=n;g.append(...l.map(p=>new Option(p,p)));$("pair").append(g)});
+document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>tab(b.dataset.tab));
+$("go").onclick=run;$("scan").onclick=scan;$("tf").onchange=run;$("pair").onchange=()=>{levs();say("");run()};
+["stake","lev","sl","tp"].forEach(i=>$(i).oninput=risk);
+$("buy").onclick=()=>open(1);$("sell").onclick=()=>open(-1);
+$("save").onclick=()=>{const k=$("key").value.trim();if(!k)return;memKey=k;store.set("td_key",k);$("key").value="";keyInfo();if(isFx($("pair").value))run()};
+$("del").onclick=()=>{memKey="";store.set("td_key",null);keyInfo()};
+$("reset").onclick=()=>{const c=+$("cap").value;if(!(c>=10))return alert("Wpisz co najmniej 10 USD.");if(!confirm("Usunąć pozycje i historię demo?"))return;acc=blank(c);persist();account(true);tab("D")};
+addEventListener("resize",()=>last&&!$("tabA").hidden&&draw(last.b,last.k));
+addEventListener("storage",e=>{if(e.key==="rynek_demo"){acc=read();account(true)}});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){poll();if(Date.now()-runAt>3e5)run()}});
+levs();tab("A");account(true);run();poll();
+setInterval(poll,5000);setInterval(()=>{if(!document.hidden&&Date.now()-runAt>3e5)run()},15e3);
+</script>
+</body>
+</html>
