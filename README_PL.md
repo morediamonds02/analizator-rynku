@@ -9,6 +9,9 @@ Analizator rynku Forex i krypto. Nie ma konta, salda ani transakcji. Nie składa
 | `js/dane.js` | kursy z Twelve Data i Binance |
 | `js/app.js` | widok i przyciski |
 | `kopia.html` | odczyt i pobranie danych dawnego konta demo |
+| `docs/WYNIKI_BADAN.md` | czy sygnały mają wartość na rynku |
+| `docs/TESTY_KODU.md` | czy program liczy poprawnie |
+| `docs/PLAN_DANYCH_I_KOSZTOW.md` | brakujące dane Forex i koszty |
 | `docs/PAMIEC_PROGNOZ.md` | zasady zapisu i oceny prognoz (Etap 6) |
 | `tests/` | testy: `node --test tests/*.test.js` oraz `python3 tests/przegladarka.py` |
 
