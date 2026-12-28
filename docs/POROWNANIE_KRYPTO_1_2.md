@@ -101,10 +101,12 @@ Wszystkie te świece i braki są w obu pobraniach takie same.
 
 ### Zgodność M15 i H1 w obu pobraniach, z obrotem
 
-| Waluta | Godziny | Zgodne w pierwszym | Zgodne w drugim |
-|---|---|---|---|
-| BTC/USDT | 39407 | 39406 | 39406 |
-| ETH/USDT | 39407 | 39406 | 39406 |
-| SOL/USDT | 39407 | 39406 | 39406 |
-| BNB/USDT | 39407 | 39406 | 39406 |
-| XRP/USDT | 39407 | 39406 | 39406 |
+| Waluta | Świece H1 | Porównywalne (komplet M15) | Zgodne w pierwszym | Zgodne w drugim |
+|---|---|---|---|---|
+| BTC/USDT | 39407 | 39406 | 39406 | 39406 |
+| ETH/USDT | 39407 | 39406 | 39406 | 39406 |
+| SOL/USDT | 39407 | 39406 | 39406 | 39406 |
+| BNB/USDT | 39407 | 39406 | 39406 | 39406 |
+| XRP/USDT | 39407 | 39406 | 39406 | 39406 |
+
+Jedyna nieporównywalna godzina to 2023-03-24 12:00 UTC: brakuje M15 z 12:45. Szczegóły: `RAPORT_KONCOWY_KRYPTO.md`.
