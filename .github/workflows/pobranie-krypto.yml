@@ -35,6 +35,18 @@ jobs:
         with:
           path: krypto
           key: krypto-2022-2026-${{ github.run_id }}-${{ github.run_attempt }}
-      - run: node badania/dane-krypto.js sprawdz krypto && node badania/dane-krypto.js zloz krypto krypto.json && node badania/raport-jakosci.js jakosc.md krypto.json && cat jakosc.md
+      - name: Surowe części w jednym archiwum, z sumą kontrolną
+        if: always()
+        run: tar -czf krypto-surowe.tar.gz krypto && sha256sum krypto-surowe.tar.gz krypto/manifest.json
+      - name: Trwalsza kopia danych surowych (90 dni)
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: krypto-surowe
+          path: krypto-surowe.tar.gz
+          retention-days: 90
+          compression-level: 0
+      - name: Raport jakości
+        run: node badania/dane-krypto.js sprawdz krypto && node badania/dane-krypto.js zloz krypto krypto.json && node badania/raport-jakosci.js jakosc.md krypto.json && cat jakosc.md
       - name: Filtracja w osobnym katalogu, surowe części bez zmian
         run: node badania/filtruj.js wynik krypto.json && cat wynik/RAPORT_FILTRACJI.md
