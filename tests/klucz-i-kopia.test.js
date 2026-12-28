@@ -1,5 +1,5 @@
 "use strict";
-const test=require("node:test"),assert=require("node:assert/strict"),fs=require("fs"),{execSync}=require("child_process"),{app,FILE}=require("./harness"),{golden}=require("./golden");
+const test=require("node:test"),assert=require("node:assert/strict"),fs=require("fs"),{execSync}=require("child_process"),{app,scripts,FILE}=require("./harness"),{golden}=require("./golden");
 const SECRET="0123456789abcdef0123456789abcdef",T=Date.parse("2026-12-20T10:00:00Z");
 const old={start:1e4,bal:10012.5,id:3,pos:[{id:2,p:"BTC/USDT",side:1,m:100,lev:2,e:5e4,px:5e4,sl:49000,tp:52000,t:T,chk:T}],hist:[{p:"EUR/USD",side:-1,lev:5,m:50,r:12.5,why:"take profit",t:T}]};
 test("stary klucz znika z localStorage, działa do zamknięcia strony",()=>{const a=app({storage:{td_key:SECRET}});assert.equal(a.data.has("td_key"),false);assert.equal(a.run("getKey()"),SECRET);assert.ok(![...a.data.values()].join().includes(SECRET))});
@@ -26,4 +26,4 @@ test("potwierdzenie i przywrócenie kopii sprzed aktualizacji",()=>{const a=app(
 test("powrót do starej wersji i ponowna aktualizacja: druga kopia, pierwsza bez zmian",()=>{const o2=JSON.stringify({...old,bal:5});const a=app({storage:{rynek_demo:o2,rynek_demo_kopia_v1:raw0}});assert.equal(a.data.get("rynek_demo_kopia_v1"),raw0);const k=[...a.data.keys()].find(k=>k.startsWith("rynek_demo_kopia_v1_"));assert.equal(a.data.get(k),o2)});
 test("nowe konto nie jest brane za stare",()=>{const a=app();a.run("persist()");const b=app({storage:Object.fromEntries(a.data)});assert.equal(b.data.has("rynek_demo_kopia_v1"),false)});
 test("błąd z Twelve Data nie pokazuje klucza",async()=>{const a=app({fetch:async()=>({ok:true,json:async()=>({code:400,message:"bad key "+SECRET})})});a.run(`memKey="${SECRET}"`);await assert.rejects(a.run('candles("EUR/USD","1h",0,10)'),e=>!e.message.includes(SECRET))});
-test("w kodzie nie ma logowania ani innych trwałych miejsc zapisu",()=>{const h=fs.readFileSync(FILE,"utf8");assert.doesNotMatch(h,/console\.|sessionStorage|indexedDB|document\.cookie|caches\.|serviceWorker/)});
+test("w kodzie nie ma logowania ani innych trwałych miejsc zapisu",()=>{const h=fs.readFileSync(FILE,"utf8")+scripts().join();assert.doesNotMatch(h,/console\.|sessionStorage|indexedDB|document\.cookie|caches\.|serviceWorker/)});

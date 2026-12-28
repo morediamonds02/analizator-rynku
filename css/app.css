@@ -1,0 +1,41 @@
+:root{--bg:#10151c;--card:#1a222d;--line:#2c3847;--txt:#e9eef4;--dim:#9dabbb;--up:#3ecf9a;--down:#ff8066;--acc:#f2c14e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.45 system-ui,sans-serif}
+main{max-width:720px;margin:0 auto;padding:16px 14px 40px}
+h1{font-size:21px;margin:0 0 12px}
+h2{font-size:16px;margin:0 0 10px}
+section{background:var(--card);border-radius:12px;padding:14px;margin-bottom:12px}
+.row{display:flex;gap:8px}
+.row>*{flex:1;min-width:0}
+label{font-size:13px;color:var(--dim)}
+select,input,button{width:100%;min-height:46px;font:inherit;border-radius:9px;border:1px solid var(--line);background:#111923;color:var(--txt);padding:8px 10px}
+button{background:var(--acc);color:#1b1503;border:0;font-weight:650;cursor:pointer}
+button.sec{background:#2a3645;color:var(--txt)}
+button:disabled{opacity:.5}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #7db7ff}
+.sig{font-size:25px;font-weight:750;line-height:1.2}
+.up{color:var(--up)}.down{color:var(--down)}.dim{color:var(--dim)}
+.small{font-size:13px;color:var(--dim)}
+.price{font-size:18px;font-variant-numeric:tabular-nums}
+.warn{background:#3a2e12;color:#ffdf94;border-radius:9px;padding:10px;font-size:14px;margin-bottom:12px}
+.warn:empty{display:none}
+canvas{width:100%;height:270px;display:block}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:15px}
+li:first-child{border:0}
+li b{flex:0 0 26px;text-align:center}
+table{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}
+td,th{padding:9px 4px;border-top:1px solid var(--line);text-align:left}
+th{font-size:13px;color:var(--dim);font-weight:500;border:0}
+td:last-child,th:last-child{text-align:right}
+p{margin:8px 0}
+a{color:#8fc3ff}
+nav{display:flex;gap:6px;margin-bottom:12px;position:sticky;top:0;background:var(--bg);padding:6px 0;z-index:2}
+nav button{background:#2a3645;color:var(--txt);font-size:14px;padding:6px 2px}
+nav button[aria-pressed=true]{background:var(--acc);color:#1b1503}
+button.buy{background:var(--up);color:#04231a}button.sell{background:var(--down);color:#330d05}
+.big{font-size:27px;font-weight:750;font-variant-numeric:tabular-nums}
+.pos{border-top:1px solid var(--line);padding:12px 0}.pos:first-child{border:0;padding-top:0}
+.pos button{margin-top:8px}
+.kv{display:flex;justify-content:space-between;gap:10px;font-size:15px;font-variant-numeric:tabular-nums}
+.gap{margin-top:10px}[hidden]{display:none!important}

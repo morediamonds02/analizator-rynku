@@ -1,0 +1,10 @@
+"use strict";
+const test=require("node:test"),assert=require("node:assert/strict"),fs=require("fs"),path=require("path"),vm=require("vm"),{golden}=require("./golden"),{FILE}=require("./harness");
+const ROOT=path.join(__dirname,".."),html=fs.readFileSync(FILE,"utf8"),src=[...html.matchAll(/<script src="([^"?]+)\?v=(\w+)">/g)],eng=src.map(m=>m[1]).filter(f=>f.includes("/silnik/"));
+test("silnik nie zna strony, sieci, pamięci przeglądarki ani zegara",()=>{for(const f of eng)assert.doesNotMatch(fs.readFileSync(path.join(ROOT,f),"utf8"),/document|window|localStorage|fetch\(|Date\.now|\$\(|memKey|\bacc\b/,f)});
+test("silnik działa sam, bez strony",()=>{const c=vm.createContext({Intl});for(const f of eng)vm.runInContext(fs.readFileSync(path.join(ROOT,f),"utf8"),c);
+  const z=vm.runInContext('AF.sizing("EUR/USD",1,1.07,.0004,20,.55,110)',c);assert.equal(z.ok,true);assert.equal(z.lots,.01);
+  assert.equal(vm.runInContext('AF.fxOpen(Date.parse("2026-12-26T12:00:00Z"))',c),false);assert.equal(vm.runInContext('typeof AF.forecast+typeof AF.backtest',c),"functionfunction")});
+test("wszystkie pliki z index.html istnieją i mają ten sam numer wersji",()=>{assert.equal(src.length,9);const css=html.match(/css\/app\.css\?v=(\w+)/);assert.equal(new Set([css[1],...src.map(m=>m[2])]).size,1);for(const m of src)assert.ok(fs.existsSync(path.join(ROOT,m[1])))});
+test("strona nie dopuszcza skryptów wbudowanych ani z obcych adresów",()=>{assert.match(html,/script-src 'self';/);assert.doesNotMatch(html,/<script>|<script src="http|\son\w+=/)});
+test("wyniki silnika identyczne z wersją v1",()=>assert.deepEqual(golden(),JSON.parse(fs.readFileSync(path.join(__dirname,"golden-v1.json"),"utf8"))));
