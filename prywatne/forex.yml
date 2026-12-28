@@ -1,0 +1,80 @@
+name: Forex (prywatne)
+# Tylko ręczny start z wpisanym słowem START. Bez harmonogramu, bez startu po zmianie plików, bez pamięci podręcznej i artefaktów.
+on:
+  workflow_dispatch:
+    inputs:
+      polecenie:
+        description: Co zrobić
+        type: choice
+        options: [prywatnosc, zakres, pobierz, sprawdz-kopie]
+        default: prywatnosc
+      potwierdzenie:
+        description: Wpisz START (dla samej kontroli prywatności zostaw puste)
+        default: ""
+      wydanie:
+        description: Znacznik wydania, tylko dla sprawdz-kopie
+        default: ""
+permissions:
+  contents: read
+concurrency: forex
+defaults:
+  run:
+    shell: bash
+env:
+  POTWIERDZENIE: ${{ inputs.potwierdzenie }}
+  KOD: ${{ github.workspace }}/kod/badania
+  ZGODA_PLIK: ${{ github.workspace }}/ZGODA.json
+  NODE_OPTIONS: ""
+jobs:
+  forex:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Kod z publicznego repozytorium, dokładnie zatwierdzona wersja
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: morediamonds02/analizator-rynku
+          ref: UZUPELNIJ_ZATWIERDZONY_COMMIT
+          path: kod
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: Czy repozytorium jest prywatne
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node kod/prywatne/uruchom.js prywatnosc
+      - name: Daty początku historii, bez cen
+        if: inputs.polecenie == 'zakres'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TD_KEY: ${{ secrets.TD_KEY }}
+        run: node kod/prywatne/uruchom.js zakres
+      - name: Pobranie cen
+        if: inputs.polecenie == 'pobierz'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TD_KEY: ${{ secrets.TD_KEY }}
+        run: node kod/prywatne/uruchom.js pobierz
+      - name: Archiwum i zaszyfrowana kopia, bez dostępu do klucza API
+        if: inputs.polecenie == 'pobierz'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KOPIA_HASLO: ${{ secrets.KOPIA_HASLO }}
+        run: |
+          export ZNACZNIK="forex-$(date -u +%F)-${GITHUB_RUN_NUMBER}"
+          node kod/prywatne/uruchom.js zapisz
+      - name: Próba odtworzenia kopii
+        if: inputs.polecenie == 'sprawdz-kopie'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KOPIA_HASLO: ${{ secrets.KOPIA_HASLO }}
+          WYDANIE: ${{ inputs.wydanie }}
+        run: |
+          gh release download "$WYDANIE" -R morediamonds02/analizator-dane -D wydanie
+          node kod/prywatne/uruchom.js sprawdz-kopie
