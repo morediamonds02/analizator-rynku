@@ -1,7 +1,7 @@
 "use strict";
 /* Silnik ilościowy: ADX, momentum, struktura, poziomy, reżim. Wartość dla świecy i korzysta tylko ze świec 0..i. */
 (AF=>{
-const {MS,calc,score,side}=AF;
+const {MS,calc,score,side,isFx,kontrola,zloz,zakres4h}=AF;
 const P={adx:14,mom:12,pivot:3,pamiec:150,klaster:.5,dotkniecia:2,trend:25,brakTrendu:20,okno:200,duza:2,mala:.5,wol:96};
 // ADX Wildera; pierwsze pełne wartości po 2*n świecach, wcześniej null
 function adx(b,n=P.adx){const a=Array(b.length).fill(null),pdi=a.slice(),mdi=a.slice();let tr=0,pl=0,mi=0,s=0,v=0;
@@ -35,5 +35,14 @@ function rezim(S,i){const a=S.x.adx[i];if(a===null||i<P.okno)return"za mało dan
   if(a>=P.trend){if(S.x.pdi[i]>S.x.mdi[i]&&S.k.e20[i]>S.k.e50[i])return"trend wzrostowy";if(S.x.pdi[i]<S.x.mdi[i]&&S.k.e20[i]<S.k.e50[i])return"trend spadkowy"}return"przejście"}
 const wolumen=(S,i)=>i<P.wol||S.b[i].v===undefined?null:S.b[i].v/(mediana(S.b.slice(i-P.wol,i).map(x=>x.v))||Infinity);
 function stan(S,i){const pkt=score(S.k,i);return{t:S.b[i].t,zamkniecie:S.b[i].t+S.ms,cena:S.k.c[i],atr:S.k.atr[i],punkty:pkt,kierunek:side(pkt),adx:S.x.adx[i],momentum:momentum(S,i),struktura:struktura(S,i),...poziomy(S,i),rezim:rezim(S,i),falszyweWybicie:falszyweWybicie(S,i),wolumen:wolumen(S,i)}}
-Object.assign(AF,{PQ:P,adx,pivoty,przygotuj,indeks,momentum,struktura,poziomy,falszyweWybicie,rezim,wolumen,stan});
+// Pełna analiza w chwili "teraz". Przyjmuje surowe świece M15 i H1 (oraz M5, jeśli są). H4 składa z H1.
+// Bez wiarygodnych danych nie podaje kierunku. Kierunek to nadal stary sygnał M15: żaden filtr nie zdał badania Etapu 2.
+const MINIMUM={"5min":100,"15min":300,"1h":250,"4h":210},BADANIE={przyjete:["pora dnia w zakresie ceny"],tylkoOpis:["zgodność H1 i H4","ADX","momentum","struktura","poziomy","reżim","fałszywe wybicie","M5","wolumen"]};
+function kwant(rynek,surowe,teraz){const problemy=[],jakosc={},S={},dodaj=(iv,sw)=>{if(sw.length<MINIMUM[iv])problemy.push(iv+": za mało świec ("+sw.length+" z "+MINIMUM[iv]+")");if(sw.length)S[iv]=przygotuj(sw,iv)};
+  for(const iv of["5min","15min","1h"]){if(!surowe[iv]){if(iv!=="5min")problemy.push(iv+": brak danych");continue}const k=kontrola(rynek,iv,surowe[iv],teraz);jakosc[iv]={ok:k.ok,problemy:k.problemy,licz:k.licz,wiek:k.wiek};k.problemy.forEach(p=>problemy.push(iv+": "+p));dodaj(iv,k.swiece);if(iv==="1h")dodaj("4h",zloz(rynek,k.swiece,"1h","4h"))}
+  const interwaly={};for(const iv in S)interwaly[iv]=stan(S[iv],S[iv].b.length-1);
+  const m=interwaly["15min"],wiar=!problemy.length&&!!m,kier=wiar?m.kierunek:null,wyz=["1h","4h"].map(x=>interwaly[x]&&interwaly[x].kierunek);
+  return{wersja:"kwant-1",rynek,teraz,wiarygodne:wiar,problemy,jakosc,kierunek:kier,zgodne:kier?wyz.filter(x=>x===kier).length:0,sprzeczne:kier?wyz.filter(x=>x===-kier).length:0,interwaly,
+    zakres:wiar?zakres4h(rynek,S["15min"],S["15min"].b.length-1):{ok:false,powod:"dane niewiarygodne"},przewagaPotwierdzona:false,badanie:BADANIE}}
+Object.assign(AF,{kwant,PQ:P,adx,pivoty,przygotuj,indeks,momentum,struktura,poziomy,falszyweWybicie,rezim,wolumen,stan});
 })(globalThis.AF=globalThis.AF||{});

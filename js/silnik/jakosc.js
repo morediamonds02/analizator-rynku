@@ -4,7 +4,7 @@
 const {isFx,fxOpen,MS}=AF;
 // Zwraca poprawne, zamknięte świece i listę problemów. Świec nie dorabia ani nie poprawia.
 function kontrola(rynek,iv,surowe,teraz){
-  const ms=MS[iv],czynny=t=>!isFx(rynek)||fxOpen(t),licz={zle:0,krzywyCzas:0,przyszle:0,niezamkniete:0,pozaSesja:0,duplikaty:0,sprzeczne:0,nieposortowane:0,skoki:0,zastoje:0,brakujace:0,najdluzszaLuka:0};
+  const ms=MS[iv],czynny=t=>!isFx(rynek)||fxOpen(t),licz={zle:0,krzywyCzas:0,przyszle:0,niezamkniete:0,pozaSesja:0,duplikaty:0,sprzeczne:0,nieposortowane:0,skoki:0,zastoje:0,brakujace:0,najdluzszaLuka:0,przyZamknieciu:0};
   const m=new Map();let pop=-Infinity;
   for(const x of surowe){
     if(!x||![x.t,x.o,x.h,x.l,x.c].every(v=>typeof v==="number"&&isFinite(v))||x.l<=0||x.h<Math.max(x.o,x.c)||x.l>Math.min(x.o,x.c)||x.v!==undefined&&!(x.v>=0)){licz.zle++;continue}
@@ -18,7 +18,8 @@ function kontrola(rynek,iv,surowe,teraz){
   const swiece=[...m.values()].filter(x=>!x.sprzeczna).sort((a,b)=>a.t-b.t),luki=[];
   swiece.forEach(x=>delete x.sprzeczna);
   // luka: brakujące świece w czasie, gdy rynek działał
-  for(let i=1;i<swiece.length;i++){let n=0;if(swiece[i].t-swiece[i-1].t>ms)for(let t=swiece[i-1].t+ms;t<swiece[i].t;t+=ms)if(czynny(t))n++;
+  for(let i=1;i<swiece.length;i++){let n=0,zam=false;if(swiece[i].t-swiece[i-1].t>ms)for(let t=swiece[i-1].t+ms;t<swiece[i].t;t+=ms)czynny(t)?n++:zam=true;
+    if(n&&zam&&n*ms<=4*MS["1h"]){licz.przyZamknieciu+=n;continue} // dostawca zamyka Forex do 4 h przed weekendem lub otwiera później
     if(n){luki.push({od:swiece[i-1].t+ms,ile:n});licz.brakujace+=n;licz.najdluzszaLuka=Math.max(licz.najdluzszaLuka,n)}}
   // skok: świeca ponad 20 razy większa niż mediana z 50 poprzednich; zastój: 6 i więcej identycznych świec
   let stoi=0;for(let i=1;i<swiece.length;i++){const a=swiece[i],b=swiece[i-1];
