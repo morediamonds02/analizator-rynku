@@ -82,7 +82,7 @@ async function open(side){if(ordering)return;const d=last,lev=+$("lev").value;
   if(!d||d.p!==$("pair").value)return say("Najpierw poczekaj na analizę tego rynku.");
   const s=+$("sl").value,t=+$("tp").value;ordering=true;setBtn();
   try{const v=await fresh(d.p),z=sizing(d.p,side,v,s*d.atr,lev); // liczone jeszcze raz na świeżym kursie
-    if(!z.ok)throw Error("Zablokowane: "+z.short+". "+z.why);
+    if(!z.ok)throw Error("Transakcja demo zablokowana: "+z.short+". "+z.why);
     const m=z.m;if(m>freeCash())throw Error("Za mało wolnych środków. Masz "+usd(freeCash())+".");
     const o={id:acc.id++,p:d.p,side,m,lev,e:v+side*half(d.p,v),px:v,sl:s?v-side*s*d.atr:0,tp:t?v+side*t*d.atr:0,t:Date.now(),chk:Math.ceil(Date.now()/6e4)*6e4,v:2,u:z.units,lots:z.lots,risk:z.risk};
     if(o.sl<0)o.sl=0;if(o.tp<0)o.tp=0;

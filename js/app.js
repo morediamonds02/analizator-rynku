@@ -24,9 +24,8 @@ function account(force){const eq=acc.bal+acc.pos.reduce((a,o)=>a+val(o),0),d=eq-
   acc.pos.forEach(o=>{const r=$("r"+o.id),v=val(o);if(r){r.textContent=sg(v);r.className=cls(v);$("n"+o.id).textContent=num(o.px||o.e)}})}
 function risk(){setBtn();if(!last){$("risk").textContent="";$("stake").value="";return}
   const sd=side(last.s),z=planFor(sd||1,last.price);$("stake").value=z.ok?z.m.toFixed(2):"";
-  $("risk").textContent=z.ok?"Wielkość: "+size({p:last.p,lots:z.lots,u:z.units})+" ("+usd(z.N)+"). Planowana strata przy stop lossie: ok. "+usd(z.risk)+" z kosztami, limit planu "+usd(z.limit)+". Przy luce lub poślizgu może być większa."+(isFx(last.p)?" Stop loss "+nf(z.pips,1)+" pipsa + spread "+nf(z.spread,1)+". Pips dla 0,01 lota: "+nf(z.pip,3)+" USD.":""):"Zablokowane: "+z.short+". "+z.why;
-  const w=sd&&!z.ok?blocked(z):word(sd);$("sig").textContent=w[0];$("sig").className="sig "+w[1]}
-const blocked=z=>["■ Zablokowany: "+z.short,"dim"];
+  $("risk").textContent=z.ok?"Wielkość: "+size({p:last.p,lots:z.lots,u:z.units})+" ("+usd(z.N)+"). Planowana strata przy stop lossie: ok. "+usd(z.risk)+" z kosztami, limit planu "+usd(z.limit)+". Przy luce lub poślizgu może być większa."+(isFx(last.p)?" Stop loss "+nf(z.pips,1)+" pipsa + spread "+nf(z.spread,1)+". Pips dla 0,01 lota: "+nf(z.pip,3)+" USD.":""):"Transakcja demo zablokowana: "+z.short+". "+z.why+" Sygnał powyżej nie zależy od wielkości konta.";
+}
 function levs(){const p=$("pair").value,mx=isFx(p)?FX[p][2]:2,old=+$("lev").value||1;$("lev").replaceChildren(...[1,2,5,10,20,30].filter(x=>x<=mx).map(x=>new Option("× "+x,x)));$("lev").value=isFx(p)?(old>=10&&old<=mx?old:20):(old<=mx?old:1); // na Forex 0,01 lota mieści się w 110 USD dopiero przy większej dźwigni
   $("scan").textContent=isFx(p)?"Skanuj Forex":"Skanuj krypto"}
 function head(){$("price").textContent=last.p+"  "+num(last.price)+"  ·  punkty "+(last.s>0?"+":"")+last.s+" z 5"}
@@ -64,7 +63,7 @@ async function run(){const my=++token,p=$("pair").value,tf=$("tf").value;runAt=D
   catch(e){if(my!==token)return;empty(e.message);$("status").textContent=""}}
 async function scan(){if(scanning)return;scanning=true;$("scan").disabled=true;$("scanBox").hidden=false;$("scanT").replaceChildren();const tf=$("tf").value,list=isFx($("pair").value)?Object.keys(FX):CR;
   for(const p of list){const tr=$("scanT").insertRow();tr.insertCell().textContent=p;const a=tr.insertCell(),z=tr.insertCell();a.textContent="…";
-    try{const d=await load(p,tf),k=calc(d.b),s=score(k,d.b.length-1),q=side(s),z=q&&sizing(p,q,d.price,+$("sl").value*k.atr.at(-1),isFx(p)?20:1),w=q&&!z.ok?blocked(z):word(q);a.textContent=w[0];a.className=w[1];z.textContent=(s>0?"+":"")+s}
+    try{const d=await load(p,tf),k=calc(d.b),s=score(k,d.b.length-1),w=word(side(s));a.textContent=w[0];a.className=w[1];z.textContent=(s>0?"+":"")+s}
     catch(e){a.textContent=e.message;a.className="dim";z.textContent="–";if(/imit|klucz|połączenia|ogranicza/.test(e.message))break}}
   scanning=false;$("scan").disabled=false;$("scanBox").scrollIntoView({behavior:"smooth"})}
 let cur="A";
