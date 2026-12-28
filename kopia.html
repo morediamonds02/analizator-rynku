@@ -2,27 +2,37 @@
 <html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>Kopia konta demo</title>
-<style>body{margin:0 auto;max-width:560px;padding:20px 16px;background:#10151c;color:#e9eef4;font:17px/1.5 system-ui,sans-serif}h1{font-size:22px}button{width:100%;min-height:50px;margin-top:10px;font:inherit;font-weight:650;border:0;border-radius:9px;background:#f2c14e;color:#1b1503}button.sec{background:#2a3645;color:#e9eef4}button:disabled{opacity:.45}p.s{font-size:14px;color:#9dabbb}#m{min-height:3em}</style></head>
-<body><h1>Kopia konta demo</h1>
+<style>body{margin:0 auto;max-width:560px;padding:20px 16px;background:#10151c;color:#e9eef4;font:17px/1.5 system-ui,sans-serif}h1{font-size:22px}button{width:100%;min-height:50px;margin-top:10px;font:inherit;font-weight:650;border:0;border-radius:9px;background:#f2c14e;color:#1b1503}button.sec{background:#2a3645;color:#e9eef4}button:disabled{opacity:.45}p.s{font-size:14px;color:#9dabbb}#m{min-height:3em}h2{font-size:17px;margin:24px 0 6px}.r{border-top:1px solid #2c3847;padding:9px 0;font-size:15px;overflow-wrap:anywhere}.r small{display:block;color:#9dabbb}</style></head>
+<body><h1>Dawne konto demo</h1>
 <p id="i"></p>
-<button id="d" disabled>1. Pobierz kopię</button><button id="c" class="sec">2. Sprawdź pobrany plik</button><input id="f" type="file" accept=".json,application/json" aria-label="Plik kopii" hidden>
+<button id="d" disabled>1. Pobierz pełną kopię</button><button id="c" class="sec">2. Sprawdź pobrany plik</button><input id="f" type="file" accept=".json,application/json" aria-label="Plik kopii" hidden>
 <button id="t" class="sec" disabled>Kopiuj jako tekst (zapasowo)</button>
 <p id="m" role="status"></p>
-<p class="s">Ta strona tylko odczytuje konto demo. Niczego nie zmienia, nie usuwa i nie wysyła. Kopia nie zawiera klucza API.</p>
+<p class="s">Ta strona tylko odczytuje dawne konto demo. Niczego nie zmienia, nie usuwa i nie wysyła. Kopia nie zawiera klucza API. Otwarte pozycje nie są już śledzone.</p>
+<div id="v"></div>
 <script>
 "use strict";
 const $=i=>document.getElementById(i),say=t=>{$("m").textContent=t};
-const num=(...x)=>x.every(v=>typeof v==="number"&&isFinite(v));
-function check(a){if(!a||!num(a.start,a.bal)||!Array.isArray(a.pos)||!Array.isArray(a.hist)||!a.pos.every(o=>o&&num(o.m,o.lev,o.e,o.sl,o.tp,o.t))||!a.hist.every(x=>x&&num(x.m,x.r,x.t)))throw Error();return a}
-const about=a=>"zamkniętych transakcji: "+a.hist.length+", otwartych: "+a.pos.length+", saldo: "+a.bal.toFixed(2).replace(".",",")+" USD";
-let raw=null,acc=null;try{raw=localStorage.getItem("rynek_demo")}catch(e){}
-try{acc=check(JSON.parse(raw))}catch(e){}
-const text=()=>JSON.stringify({format:"analizator-rynku-demo",wersja:1,data:new Date().toISOString(),konto:JSON.parse(localStorage.getItem("rynek_demo")),kopiaV1:null},null,1);
-$("i").textContent=acc?"Znalazłem konto. "+about(acc)[0].toUpperCase()+about(acc).slice(1)+".":raw?"Znalazłem zapis konta, ale nie umiem go odczytać. Nie czyść danych przeglądarki i daj znać.":"Nie ma tu konta demo. Otwórz tę stronę w tej samej przeglądarce, w której używasz programu.";
-$("d").disabled=$("t").disabled=!acc;
-$("d").onclick=()=>{const u=URL.createObjectURL(new Blob([text()],{type:"application/json"})),a=document.createElement("a");a.href=u;a.download="demo-kopia-przed-aktualizacja.json";document.body.append(a);a.click();a.remove();say("Plik powinien być w folderze Pobrane. Teraz sprawdź go przyciskiem 2.")};
+const PRE="rynek_demo",num=(...x)=>x.every(v=>typeof v==="number"&&isFinite(v)),pl=(x,n=2)=>x.toLocaleString("pl-PL",{minimumFractionDigits:n,maximumFractionDigits:Math.max(n,5)}),usd=x=>x.toLocaleString("pl-PL",{minimumFractionDigits:2,maximumFractionDigits:2})+" USD";
+// te same warunki, które musi spełnić plik wczytywany w wersji z demo
+function check(a){if(!a||!num(a.start,a.bal,a.id)||a.start<=0||a.bal<0||!Array.isArray(a.pos)||!Array.isArray(a.hist)||!a.pos.every(o=>o&&typeof o.p==="string"&&Math.abs(o.side)===1&&num(o.id,o.m,o.lev,o.e,o.px,o.sl,o.tp,o.t,o.chk)&&o.m>0&&o.lev>0&&o.e>0)||!a.hist.every(x=>x&&typeof x.p==="string"&&Math.abs(x.side)===1&&num(x.m,x.lev,x.r,x.t)&&typeof x.why==="string"))throw Error();return a}
+const about=a=>"zamkniętych transakcji: "+a.hist.length+", otwartych: "+a.pos.length+", saldo: "+usd(a.bal);
+// wszystkie zapisy demo z tej przeglądarki, także starsze kopie; tylko odczyt
+function all(){const o={};try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith(PRE))o[k]=localStorage.getItem(k)}}catch(e){}return o}
+const parse=raw=>{try{return check(JSON.parse(raw))}catch(e){return null}};
+const now=all(),acc=parse(now[PRE]),extra=Object.keys(now).filter(k=>k!==PRE),any=Object.keys(now).length>0;
+const text=()=>{const a=all(),j=r=>{try{return JSON.parse(r)}catch(e){return null}};return JSON.stringify({format:"analizator-rynku-demo",wersja:1,data:new Date().toISOString(),konto:j(a[PRE]),kopiaV1:j(a[PRE+"_kopia_v1"]),archiwum:a},null,1)};
+$("i").textContent=acc?"Znalazłem konto: "+about(acc)+"."+(extra.length?" Starszych kopii: "+extra.length+".":""):any?"Znalazłem zapis demo, ale głównego konta nie umiem odczytać. Pobierz pełną kopię, nie czyść danych przeglądarki i daj znać.":"Nie ma tu dawnego konta demo. Otwórz tę stronę w tej samej przeglądarce, w której używałeś programu.";
+$("d").disabled=$("t").disabled=!any;
+const show=(h,l,f)=>{const t=document.createElement("h2");t.textContent=h;$("v").append(t);for(const x of l){const [a,b]=f(x),r=document.createElement("div"),s=document.createElement("small");r.className="r";r.textContent=a;s.textContent=b;r.append(s);$("v").append(r)}};
+const nm=x=>(x.side>0?"Kupno ":"Sprzedaż ")+x.p,dt=t=>new Date(t).toLocaleString("pl-PL",{dateStyle:"short",timeStyle:"short"});
+if(acc){if(acc.pos.length)show("Otwarte pozycje w chwili ostatniego zapisu",acc.pos,o=>[nm(o)+", wejście "+pl(o.e),dt(o.t)+" · "+usd(o.m)+" × "+o.lev+" · stop loss "+(o.sl?pl(o.sl):"brak")+" · take profit "+(o.tp?pl(o.tp):"brak")]);
+  if(acc.hist.length)show("Historia",acc.hist,x=>[nm(x)+": "+(x.r>0?"+":"")+usd(x.r),dt(x.t)+" · "+x.why+" · "+usd(x.m)+" × "+x.lev])}
+if(extra.length)show("Starsze kopie w przeglądarce",extra,k=>{const a=parse(now[k]);return[k.replace(PRE+"_kopia_",""),a?about(a):"zapis nieczytelny, ale zachowany"]});
+$("d").onclick=()=>{const u=URL.createObjectURL(new Blob([text()],{type:"application/json"})),a=document.createElement("a");a.href=u;a.download="demo-pelna-kopia.json";document.body.append(a);a.click();a.remove();say("Plik powinien być w folderze Pobrane. Teraz sprawdź go przyciskiem 2.")};
 $("t").onclick=async()=>{try{await navigator.clipboard.writeText(text());say("Skopiowano. Wklej tekst do notatki i zapisz.")}catch(e){say("Przeglądarka nie pozwoliła skopiować. Użyj pobierania.")}};
 $("c").onclick=()=>$("f").click();
-$("f").onchange=async()=>{const f=$("f").files[0];if(!f)return;try{const j=JSON.parse(await f.text());if(j.format!=="analizator-rynku-demo")throw Error();const a=check(j.konto),same=JSON.stringify(a)===JSON.stringify(JSON.parse(localStorage.getItem("rynek_demo")));
-  say(same?"✓ Plik jest poprawny i zgodny z kontem. "+about(a)+".":"Plik jest poprawny, ale różni się od obecnego konta (mogło się zmienić od pobrania). W pliku "+about(a)+".")}catch(e){say("✗ To nie jest poprawna kopia. Pobierz ją jeszcze raz.")}$("f").value=""};
+$("f").onchange=async()=>{const f=$("f").files[0];if(!f)return;try{const j=JSON.parse(await f.text());if(j.format!=="analizator-rynku-demo")throw Error();const a=check(j.konto),n=all(),keys=Object.keys(n);
+  const missing=keys.filter(k=>!j.archiwum||j.archiwum[k]!==n[k]);
+  say(!missing.length?"✓ Pełna kopia jest poprawna i identyczna z danymi w przeglądarce. "+about(a)+". Zapisów: "+keys.length+".":j.archiwum?"Plik jest poprawny, ale "+missing.length+" z "+keys.length+" zapisów różni się od obecnych. W pliku "+about(a)+".":"Plik jest poprawny, ale pochodzi ze starszej strony kopii i zawiera tylko konto, bez starszych kopii. "+about(a)+".")}catch(e){say("✗ To nie jest poprawna kopia. Pobierz ją jeszcze raz.")}$("f").value=""};
 </script></body></html>

@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data: blob:; connect-src https://api.twelvedata.com https://data-api.binance.vision https://api.binance.com; base-uri 'none'; form-action 'none'">
-<title>Analizator rynku + demo</title>
-<link rel="stylesheet" href="css/app.css?v=1">
+<title>Analizator rynku</title>
+<link rel="stylesheet" href="css/app.css?v=2">
 </head>
 <body>
 <main>
 <h1>Analizator rynku</h1>
-<nav><button data-tab="A">Analiza</button><button data-tab="P">Prognoza</button><button data-tab="D">Demo</button><button data-tab="U">Ustawienia</button></nav>
+<nav><button data-tab="A">Analiza</button><button data-tab="P">Prognoza</button><button data-tab="U">Ustawienia</button></nav>
 <div id="warn" class="warn" role="status"></div>
 
 <section id="market">
@@ -44,37 +44,10 @@
   <canvas id="chart" role="img" aria-label="Wykres świecowy ze średnimi"></canvas>
   <p class="small"><span style="color:#f2c14e">■</span> średnia EMA 20 &nbsp; <span style="color:#7db7ff">■</span> średnia EMA 50</p>
 </section>
-<section id="order">
-  <h2>Transakcja demo</h2>
-  <div class="row">
-    <div><label for="stake">Wkład (USD, wyliczony)</label><input id="stake" type="text" readonly></div>
-    <div><label for="lev">Dźwignia</label><select id="lev"></select></div>
-  </div>
-  <div class="row gap">
-    <div><label for="sl">Stop loss</label><select id="sl"><option value="0">brak</option><option value="1">1 × ATR</option><option value="2" selected>2 × ATR</option><option value="3">3 × ATR</option></select></div>
-    <div><label for="tp">Take profit</label><select id="tp"><option value="0">brak</option><option value="2">2 × ATR</option><option value="3" selected>3 × ATR</option><option value="5">5 × ATR</option></select></div>
-  </div>
-  <p class="small" id="risk"></p>
-  <div class="row"><button id="buy" class="buy">Kup</button><button id="sell" class="sell">Sprzedaj</button></div>
-  <p class="small" id="omsg" role="status"></p>
-</section>
 <section><h2>Skąd ten wynik</h2><ul id="why"></ul></section>
 <section><h2>Zmienność (ATR)</h2><p id="atr" style="margin:0"></p></section>
 <section><h2>Jak te sygnały działały wcześniej</h2><div id="test"></div></section>
 <section id="scanBox" hidden><h2>Skan rynku</h2><table><thead><tr><th>Rynek</th><th>Sygnał</th><th>Punkty</th></tr></thead><tbody id="scanT"></tbody></table></section>
-</div>
-
-<div id="tabD" hidden>
-<section>
-  <span class="small">Wartość konta (wirtualne USD)</span>
-  <div id="eq" class="big"></div><div id="eqd"></div>
-  <div class="gap"><div class="kv"><span class="dim">Wolne środki</span><span id="free"></span></div>
-  <div class="kv"><span class="dim">Zamknięte transakcje</span><span id="cnt"></span></div>
-  <div class="kv"><span class="dim">Zyskowne</span><span id="wr"></span></div>
-  <div class="kv"><span class="dim">Średnio na transakcję</span><span id="avg"></span></div></div>
-</section>
-<section><h2>Otwarte pozycje</h2><div id="poss"></div><p class="small" id="dmsg" role="status"></p></section>
-<section><h2>Historia</h2><div id="hist"></div></section>
 </div>
 
 <div id="tabU" hidden>
@@ -86,39 +59,24 @@
   <div class="row gap"><button id="save">Użyj klucza</button><button id="del" class="sec">Usuń klucz</button></div>
 </section>
 <section>
-  <h2>Kopia konta demo</h2>
-  <p class="small">Plik zawiera saldo, pozycje i historię. Nie ma w nim klucza API.</p>
-  <div class="row"><button id="exp">Pobierz kopię</button><button id="imp" class="sec">Wczytaj kopię</button></div>
-  <input id="impf" type="file" accept=".json,application/json" aria-label="Plik kopii demo" hidden>
-  <button id="old" class="sec gap" hidden>Przywróć konto sprzed aktualizacji</button>
-  <p class="small" id="bold"></p>
-  <p class="small" id="bmsg" role="status"></p>
+  <h2>Koszty w ocenie sygnałów</h2>
+  <p class="small">Krypto: razem 0,2%, czyli 0,1% przy wejściu i 0,1% przy wyjściu. Forex: przyjęty spread. Koszty pokazują, czy ruch był wart uwagi. Program nie składa zleceń.</p>
 </section>
 <section>
-  <h2>Konto demo od nowa</h2>
-  <p class="small">Usuwa pozycje i historię demo.</p>
-  <label for="cap">Kapitał startowy (USD)</label><input id="cap" type="number" inputmode="decimal" min="10" value="10000">
-  <button id="reset" class="sec gap">Zacznij od nowa</button>
-</section>
-<section>
-  <h2>Jak liczy demo</h2>
-  <p class="small">Wielkość pozycji liczy się sama z kapitału 110 USD i ryzyka 0,5%, czyli planowanej straty do 0,55 USD na transakcję razem z kosztami. To plan, a nie gwarancja. Jeśli nawet 0,01 lota przekracza ten limit, transakcja demo jest zablokowana. Sygnał kupna lub sprzedaży nie zależy od kapitału. Przy luce cenowej, poślizgu lub większym spreadzie strata może być większa.</p>
-  <p class="small">Stop loss zamyka pozycję w demo po poziomie zlecenia, a przy luce po pierwszej dostępnej cenie za tym poziomem. Spóźnione dane przesuwają tylko chwilę wykrycia. Prawdziwy broker wykonałby zlecenie po swojej cenie, która może być inna.</p>
-  <p class="small">Koszt krypto: 0,1% przy otwarciu i 0,1% przy zamknięciu. Koszt Forex: przyjęty spread. Opłat za trzymanie pozycji przez noc nie ma, więc prawdziwy wynik byłby zwykle trochę gorszy.</p>
-  <p class="small">Pozycja zamyka się sama po stracie połowy wkładu, po stop lossie albo take proficie. Gdy strona była zamknięta, program po powrocie sprawdza kursy z tego czasu. Jeśli w jednej świecy padły oba poziomy, przyjmuje gorszy.</p>
+  <h2>Dane dawnego konta demo</h2>
+  <p class="small">Konta demo już nie ma, ale jego zapis został w tej przeglądarce. Program go nie czyta ani nie zmienia. Możesz go <a href="kopia.html">obejrzeć i pobrać</a>.</p>
 </section>
 </div>
 
-<p class="small">Pieniądze w demo są wirtualne, a program nie łączy się z brokerem. Sygnały powstają z przeszłych kursów i często się mylą. To nie jest porada inwestycyjna.</p>
+<p class="small">Program tylko analizuje rynek: nie składa zleceń i nie łączy się z brokerem. Sygnały powstają z przeszłych kursów i często się mylą. To nie jest porada inwestycyjna.</p>
 </main>
-<script src="js/silnik/konfiguracja.js?v=1"></script>
-<script src="js/silnik/wskazniki.js?v=1"></script>
-<script src="js/silnik/sygnaly.js?v=1"></script>
-<script src="js/silnik/prognoza.js?v=1"></script>
-<script src="js/silnik/sesja.js?v=1"></script>
-<script src="js/silnik/ryzyko.js?v=1"></script>
-<script src="js/dane.js?v=1"></script>
-<script src="js/demo.js?v=1"></script>
-<script src="js/app.js?v=1"></script>
+<script src="js/silnik/konfiguracja.js?v=2"></script>
+<script src="js/silnik/wskazniki.js?v=2"></script>
+<script src="js/silnik/sygnaly.js?v=2"></script>
+<script src="js/silnik/prognoza.js?v=2"></script>
+<script src="js/silnik/sesja.js?v=2"></script>
+<script src="js/silnik/ocena.js?v=2"></script>
+<script src="js/dane.js?v=2"></script>
+<script src="js/app.js?v=2"></script>
 </body>
 </html>

@@ -33,9 +33,5 @@ a{color:#8fc3ff}
 nav{display:flex;gap:6px;margin-bottom:12px;position:sticky;top:0;background:var(--bg);padding:6px 0;z-index:2}
 nav button{background:#2a3645;color:var(--txt);font-size:14px;padding:6px 2px}
 nav button[aria-pressed=true]{background:var(--acc);color:#1b1503}
-button.buy{background:var(--up);color:#04231a}button.sell{background:var(--down);color:#330d05}
-.big{font-size:27px;font-weight:750;font-variant-numeric:tabular-nums}
-.pos{border-top:1px solid var(--line);padding:12px 0}.pos:first-child{border:0;padding-top:0}
-.pos button{margin-top:8px}
 .kv{display:flex;justify-content:space-between;gap:10px;font-size:15px;font-variant-numeric:tabular-nums}
 .gap{margin-top:10px}[hidden]{display:none!important}
