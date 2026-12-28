@@ -36,6 +36,7 @@ Ceny celowo nie są tu powtórzone. Przeszukano logi wszystkich 54 przebiegów (
 - 199 testów przy odciętej sieci: 199 zaliczonych. Forex wyłącznie na atrapach.
 - Prawdziwa próba w prywatnym repozytorium (przebieg 52395574845): tylko kontrola prywatności, potwierdzona dwoma sposobami. Kroki z kluczem i cenami pominięte.
 - Niezależnie: niezalogowana przeglądarka dostaje 404.
+- Pierwsze dwa przebiegi testów na GitHubie zgłosiły 1 błąd na 199: test próbował zmienić archiwum chronione przed zapisem. Poprawiono test i dodano brakujące sprawdzenie, że uszkodzone archiwum jest odrzucane. Kod programu się nie zmienił.
 - W trakcie pracy znaleziono i poprawiono błąd nowego kodu: nieudany zapis mógł usunąć wcześniejsze wydanie.
 
 ## 4. Czego to nie gwarantuje
