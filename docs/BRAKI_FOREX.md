@@ -33,7 +33,7 @@ Pola: czas otwarcia (UTC), Open, High, Low, Close. High i Low są potrzebne w P2
 Pobranie: 120 zapytań (96 dla M15, 24 dla H1), najwyżej ok. 240 z powtórnymi odczytami. Limit darmowego planu: 8 na minutę i 800 na dobę.
 
 ## 4. Do sprawdzenia przed pobraniem
-1. **Czy M15 sięgają stycznia 2022.** W Etapie 2 EUR/USD pobrano od października 2023. Wcześniejszych lat ani dwóch pozostałych par nie sprawdzono. Dokumentacja dostawcy jest niejednoznaczna: jeden artykuł mówi o latach, inny o ok. roku danych śróddziennych. Jeśli historia zaczyna się później, okres S będzie niepełny i para dostanie BRAK DANYCH. Służy do tego zapytanie `earliest_timestamp`; także wymaga klucza i zgody.
-2. **Gdzie trzymać dane surowe.** Darmowy plan jest do użytku osobistego, a repozytorium jest publiczne, więc danych Forex nie wolno zapisać jako publicznego archiwum tak jak krypto. Obecny proces trzyma je tylko w pamięci podręcznej GitHuba, która znika po ok. 7 dniach bez użycia.
+1. **Czy M15 sięgają stycznia 2022.** API podaje początek w styczniu 2020 dla EUR/USD i USD/JPY; GBP/USD niepotwierdzone. Ciągłości danych nie sprawdzono. Szczegóły: `FOREX_DOSTEPNOSC_I_PRZECHOWYWANIE.md`.
+2. **Gdzie trzymać dane surowe.** Nie w publicznym repozytorium, także nie w jego pamięci podręcznej, bo można ją odczytać przez pull request z kopii. Obecny proces `pobranie-forex.yml` trzeba przed użyciem zmienić.
 3. **Zasada F3.** Nie wiemy, o której godzinie dostawca zaczyna tydzień latem i zimą. Nietypowa godzina zatrzyma parę do wyjaśnienia.
 4. **Braki.** EUR/USD w Etapie 2 miał 1402 braki na 68 844 świece, z tego 626 przy weekendzie. Po zasadzie F2 to ok. 1,1%, poniżej progu 2%. Dotyczyło to innego zakresu dat.
