@@ -21,7 +21,7 @@ test("świeca niedokończona przy pierwszym odczycie jest czytana ponownie",asyn
 test("pozycja SHORT i spóźnione dane",async()=>{const s=setup({side:-1,sl:1.105,lag:4*M,wicks:{3:{h:1.11}}});for(let i=0;i<8;i++)await s.go(2);assert.equal(s.h()[0].why,"stop loss");assert.ok(s.h()[0].r<0)});
 test("take profit przy spóźnionych danych",async()=>{const s=setup({tp:1.105,lag:3*M,wicks:{4:{h:1.106}}});for(let i=0;i<8;i++)await s.go(2);assert.equal(s.h()[0].why,"take profit");assert.ok(s.h()[0].r>0)});
 test("SL i TP w jednej świecy: liczy się gorszy",async()=>{const s=setup({tp:1.105,wicks:{4:{h:1.106,l:1.09}}});for(let i=0;i<5;i++)await s.go(2);assert.equal(s.h()[0].why,"stop loss")});
-test("luka cenowa: wyjście po cenie otwarcia, nie po stop lossie",async()=>{const s=setup({wicks:{4:{o:1.08,l:1.079}}});for(let i=0;i<5;i++)await s.go(2);assert.equal(s.h()[0].x,1.08)});
+test("luka cenowa: wyjście po cenie otwarcia, nie po stop lossie",async()=>{const s=setup({wicks:{4:{o:1.08,l:1.079}}});for(let i=0;i<5;i++)await s.go(2);{const h=s.h()[0];assert.ok(Math.abs(h.x-(1.08-.00005))<1e-9);assert.equal(h.lvl,1.095)}});
 test("ruch sprzed otwarcia pozycji nie zamyka jej",async()=>{const s=setup({open:T0+10*M+3e4,wicks:{8:{l:1.09},9:{l:1.09}}});for(let i=0;i<12;i++)await s.go(2);assert.equal(s.open(),true)});
 test("ruch sprzed otwarcia nie zamyka jej też na świecach M15",async()=>{const s=setup({p:"BTC/USDT",px:50000,sl:49000,open:T0+10*M,wicks:{8:{l:48000}}});await s.go(60*30);assert.equal(s.open(),true)});
 test("strona zamknięta 30 h, stop loss po 25 h (krypto)",async()=>{const s=setup({p:"BTC/USDT",px:50000,sl:49000,wicks:{1500:{l:48900}}});await s.go(60*30);assert.equal(s.h()[0].why,"stop loss");assert.ok(s.calls.includes("15min"))});
@@ -33,3 +33,6 @@ test("pozycja ze starej wersji jest sprawdzana od otwarcia",async()=>{const o={i
   const a=app({now:T0,storage:{rynek_demo:JSON.stringify({start:1e4,bal:1e4,pos:[o],hist:[],id:2})}});assert.equal(a.run("acc.pos[0].chk"),T0-60*M)});
 test("weekend: Forex nie zużywa zapytań po sprawdzeniu zamknięcia",async()=>{const s=setup();s.clock.now=Date.parse("2026-12-26T10:00:00Z");s.ctx.O.chk=Date.parse("2026-12-25T21:59:00Z");s.ctx.O.t=s.ctx.O.chk-M;s.run('document.getElementById("pair").value="EUR/USD"');
   for(let i=0;i<20;i++){s.clock.now+=3*M;await s.run("poll()")}assert.equal(s.calls.length,1)});
+test("spóźnione dane zmieniają chwilę wykrycia, a nie cenę zamknięcia",async()=>{const r=[];for(const lag of[0,30]){const s=setup({lag:lag*M,wicks:{7:{l:1.09}}});for(let i=0;i<40;i++)await s.go(2);r.push(s.h()[0])}
+  assert.equal(r[0].x,r[1].x);assert.equal(r[0].t,r[1].t);assert.equal(r[0].r,r[1].r);assert.ok(r[1].det-r[0].det>=28*M)});
+test("luka: strata większa niż planowana jest zapisana uczciwie",async()=>{const s=setup({wicks:{4:{o:1.08,l:1.079}}});s.ctx.O.risk=.5;s.ctx.O.m=1100;s.ctx.O.sl=1.0996;for(let i=0;i<5;i++)await s.go(2);assert.ok(s.h()[0].r<-.55)});

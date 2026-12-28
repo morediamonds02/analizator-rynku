@@ -132,6 +132,8 @@ button.buy{background:var(--up);color:#04231a}button.sell{background:var(--down)
   <p class="small">Plik zawiera saldo, pozycje i historię. Nie ma w nim klucza API.</p>
   <div class="row"><button id="exp">Pobierz kopię</button><button id="imp" class="sec">Wczytaj kopię</button></div>
   <input id="impf" type="file" accept=".json,application/json" aria-label="Plik kopii demo" hidden>
+  <button id="old" class="sec gap" hidden>Przywróć konto sprzed aktualizacji</button>
+  <p class="small" id="bold"></p>
   <p class="small" id="bmsg" role="status"></p>
 </section>
 <section>
@@ -142,7 +144,8 @@ button.buy{background:var(--up);color:#04231a}button.sell{background:var(--down)
 </section>
 <section>
   <h2>Jak liczy demo</h2>
-  <p class="small">Wielkość pozycji liczy się sama z kapitału 110 USD i ryzyka 0,5%, czyli najwyżej 0,55 USD na transakcję razem z kosztami. Jeśli nawet 0,01 lota przekracza ten limit, transakcja jest zablokowana. Przy nagłym skoku ceny strata może być większa niż planowana.</p>
+  <p class="small">Wielkość pozycji liczy się sama z kapitału 110 USD i ryzyka 0,5%, czyli planowanej straty do 0,55 USD na transakcję razem z kosztami. To plan, a nie gwarancja. Jeśli nawet 0,01 lota przekracza ten limit, transakcja jest zablokowana. Przy luce cenowej, poślizgu lub większym spreadzie strata może być większa.</p>
+  <p class="small">Stop loss zamyka pozycję w demo po poziomie zlecenia, a przy luce po pierwszej dostępnej cenie za tym poziomem. Spóźnione dane przesuwają tylko chwilę wykrycia. Prawdziwy broker wykonałby zlecenie po swojej cenie, która może być inna.</p>
   <p class="small">Koszt krypto: 0,1% przy otwarciu i 0,1% przy zamknięciu. Koszt Forex: przyjęty spread. Opłat za trzymanie pozycji przez noc nie ma, więc prawdziwy wynik byłby zwykle trochę gorszy.</p>
   <p class="small">Pozycja zamyka się sama po stracie połowy wkładu, po stop lossie albo take proficie. Gdy strona była zamknięta, program po powrocie sprawdza kursy z tego czasu. Jeśli w jednej świecy padły oba poziomy, przyjmuje gorszy.</p>
 </section>
@@ -165,7 +168,7 @@ let memKey="",last=null,token=0,polling=false,ordering=false,scanning=false,px={
 const getKey=()=>memKey;
 let keyMoved=false;
 function dropOldKey(){const k=store.get("td_key");if(k){memKey=k;keyMoved=true}store.set("td_key",null)}
-dropOldKey();
+const clean=t=>memKey?String(t).split(memKey).join("***"):String(t); // komunikaty błędów nigdy nie pokazują klucza
 
 /* ---------- wskaźniki ---------- */
 function ema(a,n){const k=2/(n+1),o=[];let p=a[0];for(let i=0;i<a.length;i++){p=i?a[i]*k+p*(1-k):a[0];o.push(p)}return o}
@@ -209,7 +212,7 @@ async function td(params){const key=getKey();if(!key)throw Error("Do kursów For
   catch(e){throw Error("Brak połączenia z Twelve Data. Sprawdź internet.")}
   if(j.code===401)throw Error("Twelve Data odrzuciło klucz. Sprawdź go w Ustawieniach.");
   if(j.code===429)throw Error("Wykorzystany limit Twelve Data (8 na minutę, 800 na dobę).");
-  if(!Array.isArray(j.values))throw Error("Twelve Data: "+(j.message||"brak danych."));
+  if(!Array.isArray(j.values))throw Error("Twelve Data: "+clean(j.message||"brak danych."));
   return j.values.map(v=>({t:Date.parse(v.datetime.replace(" ","T")+(v.datetime.length>10?"Z":"T00:00:00Z")),o:+v.open,h:+v.high,l:+v.low,c:+v.close}))
     .filter(x=>isFinite(x.t+x.o+x.h+x.l+x.c)&&fxOpen(x.t)).sort((a,b)=>a.t-b.t)}
 async function bn(path,params){let r;for(const h of["https://data-api.binance.vision","https://api.binance.com"]){try{r=await fetch(h+path+"?"+new URLSearchParams(params));if(r.ok)return await r.json()}catch(e){}}
@@ -308,32 +311,50 @@ const stopDist=()=>last?+$("sl").value*last.atr:0;
 const planFor=(side,mid)=>sizing(last.p,side,mid,stopDist(),+$("lev").value);
 
 /* ---------- konto demo ---------- */
-const blank=c=>({start:c,bal:c,pos:[],hist:[],id:1});
-function read(){try{const a=JSON.parse(store.get("rynek_demo"));if(a&&isFinite(a.bal)&&Array.isArray(a.pos)&&Array.isArray(a.hist))return a}catch(e){}keepCopy("uszkodzone");return blank(10000)}
-// kopia surowego zapisu; pierwszej kopii danego rodzaju "v1" nigdy nie nadpisuje
-function keepCopy(name){const raw=store.get("rynek_demo"),k="rynek_demo_kopia_"+name;if(raw&&!(name==="v1"&&store.get(k)))return store.set(k,raw);return true}
-keepCopy("v1");
-let acc=read(),saved=true;
+const blank=c=>({w:2,start:c,bal:c,pos:[],hist:[],id:1});
+function read(){try{const a=JSON.parse(store.get("rynek_demo"));if(a&&isFinite(a.bal)&&Array.isArray(a.pos)&&Array.isArray(a.hist))return a}catch(e){}if(!keepCopy("uszkodzone"))frozen=true;return blank(10000)}
+// Kopia to dokładny zapis starego konta. Wynik true tylko wtedy, gdy po ponownym odczytaniu jest identyczna.
+const DEMO="rynek_demo",COPY="rynek_demo_kopia_";
+function keepCopy(name,raw=store.get(DEMO)){return !raw||store.set(COPY+name,raw)&&store.get(COPY+name)===raw}
+// Przed pierwszą zmianą: konto bez znacznika w:2 pochodzi ze starej wersji. Istniejącej kopii nie nadpisuje.
+function backupOld(){const raw=store.get(DEMO);if(!raw)return true;let w;try{w=JSON.parse(raw).w}catch(e){}
+  if(w===2)return true;const old=store.get(COPY+"v1");return old===raw||keepCopy(old?"v1_"+Date.now():"v1",raw)}
+// Bez sprawdzonej kopii program niczego nie zapisuje, więc stare dane zostają nietknięte.
+let frozen=!backupOld();
+dropOldKey();
+let acc=read(),saved=true;acc.w=2;
 // pozycje ze starej wersji: sprawdź SL/TP jeszcze raz od otwarcia, bo tamta mogła pominąć świece
-acc.pos.forEach(o=>{if(!o.v){o.chk=first(o);o.v=2}});
-function exportDemo(){return JSON.stringify({format:"analizator-rynku-demo",wersja:1,data:new Date().toISOString(),konto:acc,kopiaV1:JSON.parse(store.get("rynek_demo_kopia_v1")||"null")},null,1)}
+const upgrade=a=>{a.w=2;a.pos.forEach(o=>{if(!o.v){o.chk=first(o);o.v=2}});return a};
+upgrade(acc);
+function exportDemo(){return JSON.stringify({format:"analizator-rynku-demo",wersja:1,data:new Date().toISOString(),konto:acc,kopiaV1:JSON.parse(store.get(COPY+"v1")||"null")},null,1)}
 function parseDemo(txt){let j;try{j=JSON.parse(txt)}catch(e){throw Error("To nie jest plik kopii demo.")}
-  const a=j&&j.format==="analizator-rynku-demo"&&j.konto,n=(...x)=>x.every(v=>typeof v==="number"&&isFinite(v)),known=p=>isFx(p)||CR.includes(p);
+  return upgrade(checkAccount(j&&j.format==="analizator-rynku-demo"&&j.konto))}
+// pełne sprawdzenie, czy z zapisu da się odtworzyć konto
+function checkAccount(a){const n=(...x)=>x.every(v=>typeof v==="number"&&isFinite(v)),known=p=>isFx(p)||CR.includes(p);
   if(!a||!n(a.start,a.bal,a.id)||a.start<=0||a.bal<0||!Array.isArray(a.pos)||!Array.isArray(a.hist))throw Error("To nie jest poprawna kopia demo.");
   if(!a.pos.every(o=>o&&known(o.p)&&Math.abs(o.side)===1&&n(o.id,o.m,o.lev,o.e,o.px,o.sl,o.tp,o.t,o.chk)&&[o.u,o.lots,o.risk].every(x=>x===undefined||n(x))&&o.m>0&&o.lev>0&&o.e>0)||new Set(a.pos.map(o=>o.id)).size!==a.pos.length||
      !a.hist.every(x=>x&&known(x.p)&&Math.abs(x.side)===1&&n(x.m,x.lev,x.r,x.t)&&typeof x.why==="string"))throw Error("Kopia demo jest uszkodzona. Niczego nie zmieniłem.");
-  a.pos.forEach(o=>{if(!o.v){o.chk=first(o);o.v=2}});return a}
-function persist(){saved=store.set("rynek_demo",JSON.stringify(acc));if(!saved)$("dmsg").textContent="Ta przeglądarka nie pozwala zapisać konta. Po zamknięciu strony demo zniknie."}
+  return a}
+const about=a=>"zamkniętych "+a.hist.length+", otwartych "+a.pos.length+", saldo "+usd(a.bal);
+function copyInfo(){const raw=store.get(COPY+"v1");$("old").hidden=!raw;
+  if(frozen)return "✗ Nie udało się zapisać kopii starego konta. Program niczego w nim nie zmienia ani nie zapisuje. Zwolnij miejsce w telefonie i odśwież stronę.";
+  if(!raw)return "Nie znalazłem konta ze starej wersji w tej przeglądarce.";
+  try{return "✓ Kopia sprzed aktualizacji jest zapisana i sprawdzona, da się ją odtworzyć: "+about(checkAccount(JSON.parse(raw)))+"."}catch(e){return "Kopia sprzed aktualizacji jest zapisana bez zmian, ale nie przeszła sprawdzenia. Nie czyść danych przeglądarki i daj znać."}}
+// podmiana konta zawsze po sprawdzonej kopii obecnego
+function swap(a,name){if(frozen||!keepCopy(name))return false;acc=a;persist();account(true);risk();return true}
+function persist(){if(frozen){$("dmsg").textContent="Zapis konta jest wstrzymany, bo nie powstała kopia starej historii. Szczegóły w Ustawieniach.";saved=false;return}
+  saved=store.set("rynek_demo",JSON.stringify(acc));if(!saved)$("dmsg").textContent="Ta przeglądarka nie pozwala zapisać konta. Po zamknięciu strony demo zniknie."}
 // wynik w USD; dla par USD/XXX zysk powstaje w drugiej walucie i jest przeliczany
 function pnl(o,mid){const x=mid-o.side*half(o.p,mid),d=o.side*(x-o.e);return o.m*o.lev*d/(o.p.startsWith("USD/")?x:o.e)}
 function liqMid(o){const r=.5/o.lev,x=o.p.startsWith("USD/")?o.e/(1+o.side*r):o.e*(1-o.side*r);return x+o.side*half(o.p,x)}
-function shut(o,mid,why,t){const r=Math.max(pnl(o,mid),-acc.bal);acc.bal+=r;acc.pos=acc.pos.filter(x=>x!==o);
-  acc.hist.unshift({p:o.p,side:o.side,lev:o.lev,m:o.m,r,why,t,t0:o.t,e:o.e,x:mid,sl:o.sl,tp:o.tp,u:o.u,lots:o.lots,risk:o.risk});persist()}
+function shut(o,mid,why,t,lvl,iv){ // lvl: poziom zlecenia, x: cena przyjęta w symulacji (ze spreadem), t: czas świecy, det: chwila wykrycia
+  const r=Math.max(pnl(o,mid),-acc.bal);acc.bal+=r;acc.pos=acc.pos.filter(x=>x!==o);
+  acc.hist.unshift({p:o.p,side:o.side,lev:o.lev,m:o.m,r,why,t,t0:o.t,e:o.e,x:mid-o.side*half(o.p,mid),lvl,iv,det:Date.now(),sl:o.sl,tp:o.tp,u:o.u,lots:o.lots,risk:o.risk});persist()}
 // sprawdza świecę: najpierw gorszy poziom
 function hit(o,c){const s=o.side,lq=liqMid(o),useSl=o.sl&&s*(o.sl-lq)>0,stop=useSl?o.sl:lq;
   const bad=s>0?c.l:c.h,good=s>0?c.h:c.l;
-  if(s*(bad-stop)<=0){shut(o,s*(c.o-stop)<0?c.o:stop,useSl?"stop loss":"strata połowy wkładu",c.t);return true}
-  if(o.tp&&s*(good-o.tp)>=0){shut(o,o.tp,"take profit",c.t);return true}return false}
+  if(s*(bad-stop)<=0){shut(o,s*(c.o-stop)<0?c.o:stop,useSl?"stop loss":"strata połowy wkładu",c.t,stop,c.iv);return true}
+  if(o.tp&&s*(good-o.tp)>=0){shut(o,o.tp,"take profit",c.t,o.tp,c.iv);return true}return false}
 // Sprawdza świece od ostatniej OTRZYMANEJ, a nie od bieżącej godziny: spóźnione dane nie mogą ukryć stop lossa.
 // Cofa się też o 10 minut, bo dostawca może dosłać lub poprawić brakującą świecę.
 const LOOK=10*6e4;
@@ -342,7 +363,7 @@ async function catchUp(o){const n=isFx(o.p)?5000:1000,t0=first(o),from=Math.max(
   for(const iv of["1min","15min","4h"]){if(iv!=="1min")cur=Math.floor(cur/MS[iv])*MS[iv];
     const cs=(await candles(o.p,iv,cur,n)).filter(c=>c.t>=cur&&c.t>=t0);
     if(!acc.pos.includes(o))return;
-    for(const c of cs)if(hit(o,c))return;
+    for(const c of cs)if(hit(o,{...c,iv}))return;
     if(cs.length){o.px=cs.at(-1).c;cur=seen=cs.at(-1).t}
     else if(!isFx(o.p))break;
     if(isFx(o.p)&&Date.now()-from<n*MS[iv]||Date.now()-cur<=2*MS[iv])break}
@@ -389,6 +410,7 @@ const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!==u
 const kv=(a,b,c)=>{const e=el("div","kv");e.append(el("span","dim",a),el("span",c||"",b));return e};
 const size=o=>o.lots?nf(o.lots,2)+" lota":nf(o.u,0,6)+" "+o.p.split("/")[0];
 const val=o=>pnl(o,o.px||o.e),freeCash=()=>Math.max(0,acc.bal+Math.min(0,acc.pos.reduce((a,o)=>a+val(o),0))-acc.pos.reduce((a,o)=>a+o.m,0));
+const fill=x=>"Poziom zlecenia "+num(x.lvl)+", przyjęta cena "+num(x.x)+" (symulacja)"+(x.det-x.t>18e4?". Wykryto "+dt(x.det):"")+(x.iv&&x.iv!=="1min"?". Policzone ze świecy "+({"15min":"M15","4h":"H4"}[x.iv])+", więc mniej dokładnie":"")+".";
 let sigPos="";
 function account(force){const eq=acc.bal+acc.pos.reduce((a,o)=>a+val(o),0),d=eq-acc.start,h=acc.hist;
   $("eq").textContent=usd(eq);$("eqd").textContent=sg(d)+" ("+(d>0?"+":"")+nf(100*d/acc.start,2)+"%) od startu";$("eqd").className=cls(d);
@@ -399,12 +421,12 @@ function account(force){const eq=acc.bal+acc.pos.reduce((a,o)=>a+val(o),0),d=eq-
     $("poss").replaceChildren(...(acc.pos.length?acc.pos.map(o=>{const e=el("div","pos"),t=el("div","kv"),r=el("b");r.id="r"+o.id;
       t.append(el("b","",(o.side>0?"Kupno ":"Sprzedaż ")+o.p),r);const now=kv("Kurs teraz","");now.lastChild.id="n"+o.id;
       const b=el("button","sec","Zamknij pozycję");b.onclick=()=>closeIt(o,b);
-      e.append(t,kv("Wkład × dźwignia",usd(o.m)+" × "+o.lev),...(o.u>0&&o.risk>0?[kv("Wielkość",size(o)),kv("Ryzyko przy stop lossie",usd(o.risk))]:[]),kv("Kurs wejścia",num(o.e)),now,kv("Stop loss",o.sl?num(o.sl):"brak"),kv("Take profit",o.tp?num(o.tp):"brak"),kv("Strata połowy wkładu przy",num(liqMid(o))),b);return e}):[el("p","dim","Brak. Otwórz pierwszą transakcję w zakładce Analiza.")]));
-    $("hist").replaceChildren(...(h.length?h.slice(0,50).map(x=>{const e=el("div","pos");e.append(kv((x.side>0?"Kupno ":"Sprzedaż ")+x.p,sg(x.r),cls(x.r)),el("div","small",dt(x.t)+" · "+x.why+" · "+usd(x.m)+" × "+x.lev));return e}):[el("p","dim","Tu pojawią się zamknięte transakcje.")]))}
+      e.append(t,kv("Wkład × dźwignia",usd(o.m)+" × "+o.lev),...(o.u>0&&o.risk>0?[kv("Wielkość",size(o)),kv("Planowana strata przy stop lossie",usd(o.risk))]:[]),kv("Kurs wejścia",num(o.e)),now,kv("Stop loss",o.sl?num(o.sl):"brak"),kv("Take profit",o.tp?num(o.tp):"brak"),kv("Strata połowy wkładu przy",num(liqMid(o))),b);return e}):[el("p","dim","Brak. Otwórz pierwszą transakcję w zakładce Analiza.")]));
+    $("hist").replaceChildren(...(h.length?h.slice(0,50).map(x=>{const e=el("div","pos");e.append(kv((x.side>0?"Kupno ":"Sprzedaż ")+x.p,sg(x.r),cls(x.r)),el("div","small",dt(x.t)+" · "+x.why+" · "+usd(x.m)+" × "+x.lev),...(x.lvl?[el("div","small",fill(x))]:[]));return e}):[el("p","dim","Tu pojawią się zamknięte transakcje.")]))}
   acc.pos.forEach(o=>{const r=$("r"+o.id),v=val(o);if(r){r.textContent=sg(v);r.className=cls(v);$("n"+o.id).textContent=num(o.px||o.e)}})}
 function risk(){setBtn();if(!last){$("risk").textContent="";$("stake").value="";return}
   const sd=side(last.s),z=planFor(sd||1,last.price);$("stake").value=z.ok?z.m.toFixed(2):"";
-  $("risk").textContent=z.ok?"Wielkość: "+size({p:last.p,lots:z.lots,u:z.units})+" ("+usd(z.N)+"). Przy stop lossie stracisz ok. "+usd(z.risk)+" z kosztami, limit "+usd(z.limit)+"."+(isFx(last.p)?" Stop loss "+nf(z.pips,1)+" pipsa + spread "+nf(z.spread,1)+". Pips dla 0,01 lota: "+nf(z.pip,3)+" USD.":""):"Zablokowane: "+z.short+". "+z.why;
+  $("risk").textContent=z.ok?"Wielkość: "+size({p:last.p,lots:z.lots,u:z.units})+" ("+usd(z.N)+"). Planowana strata przy stop lossie: ok. "+usd(z.risk)+" z kosztami, limit planu "+usd(z.limit)+". Przy luce lub poślizgu może być większa."+(isFx(last.p)?" Stop loss "+nf(z.pips,1)+" pipsa + spread "+nf(z.spread,1)+". Pips dla 0,01 lota: "+nf(z.pip,3)+" USD.":""):"Zablokowane: "+z.short+". "+z.why;
   const w=sd&&!z.ok?blocked(z):word(sd);$("sig").textContent=w[0];$("sig").className="sig "+w[1]}
 const blocked=z=>["■ Zablokowany: "+z.short,"dim"];
 function levs(){const p=$("pair").value,mx=isFx(p)?FX[p][2]:2,old=+$("lev").value||1;$("lev").replaceChildren(...[1,2,5,10,20,30].filter(x=>x<=mx).map(x=>new Option("× "+x,x)));$("lev").value=isFx(p)?(old>=10&&old<=mx?old:20):(old<=mx?old:1); // na Forex 0,01 lota mieści się w 110 USD dopiero przy większej dźwigni
@@ -448,7 +470,7 @@ async function scan(){if(scanning)return;scanning=true;$("scan").disabled=true;$
     catch(e){a.textContent=e.message;a.className="dim";z.textContent="–";if(/imit|klucz|połączenia|ogranicza/.test(e.message))break}}
   scanning=false;$("scan").disabled=false;$("scanBox").scrollIntoView({behavior:"smooth"})}
 let cur="A";
-function tab(x){cur=x;$("market").hidden=x!=="A"&&x!=="P";$("scan").hidden=x!=="A";["A","P","D","U"].forEach(t=>{$("tab"+t).hidden=t!==x;document.querySelector("[data-tab="+t+"]").setAttribute("aria-pressed",t===x)});scrollTo(0,0);if(x==="A"&&last)draw(last.b,last.k);if(x==="P")fore();keyInfo()}
+function tab(x){cur=x;$("market").hidden=x!=="A"&&x!=="P";$("scan").hidden=x!=="A";["A","P","D","U"].forEach(t=>{$("tab"+t).hidden=t!==x;document.querySelector("[data-tab="+t+"]").setAttribute("aria-pressed",t===x)});scrollTo(0,0);if(x==="A"&&last)draw(last.b,last.k);if(x==="P")fore();if(x==="U")$("bold").textContent=copyInfo();keyInfo()}
 const keyInfo=()=>{$("kst").textContent=keyMoved?"✓ Klucz działa do zamknięcia strony. Usunąłem jego starą kopię z przeglądarki, więc zapisz go w menedżerze haseł.":getKey()?"✓ Klucz działa do zamknięcia strony.":"Brak klucza. Forex jest wyłączony.";$("kst").className=getKey()?"up":"dim"};
 
 /* ---------- start ---------- */
@@ -459,10 +481,13 @@ $("go").onclick=both;$("scan").onclick=scan;$("tf").onchange=both;$("pair").onch
 $("buy").onclick=()=>open(1);$("sell").onclick=()=>open(-1);
 $("save").onclick=()=>{const k=$("key").value.trim();if(!k)return;memKey=k;keyMoved=false;$("key").value="";fxNext=0;keyInfo();if(isFx($("pair").value))run()};
 $("del").onclick=()=>{memKey="";keyMoved=false;store.set("td_key",null);keyInfo()};
-$("reset").onclick=()=>{const c=+$("cap").value;if(!(c>=10))return alert("Wpisz co najmniej 10 USD.");if(!confirm("Usunąć pozycje i historię demo?"))return;keepCopy("przed_resetem");acc=blank(c);persist();account(true);tab("D")};
-$("exp").onclick=()=>{const u=URL.createObjectURL(new Blob([exportDemo()],{type:"application/json"})),a=el("a");a.href=u;a.download="demo-kopia-"+new Date().toISOString().slice(0,10)+".json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),6e4);$("bmsg").textContent="Kopia: "+acc.hist.length+" zamkniętych transakcji, "+acc.pos.length+" otwartych. Sprawdź folder Pobrane."};
+$("reset").onclick=()=>{const c=+$("cap").value;if(!(c>=10))return alert("Wpisz co najmniej 10 USD.");if(!confirm("Usunąć pozycje i historię demo?"))return;if(!swap(blank(c),"przed_resetem"))return alert("Nie udało się zapisać kopii, więc niczego nie usunąłem.");tab("D")};
+$("exp").onclick=()=>{const t=exportDemo();try{parseDemo(t)}catch(e){$("bmsg").textContent="Uwaga: "+e.message}
+  const u=URL.createObjectURL(new Blob([t],{type:"application/json"})),a=el("a");a.href=u;a.download="demo-kopia-"+new Date().toISOString().slice(0,10)+".json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),6e4);$("bmsg").textContent="Kopia: "+about(acc)+". Znajdziesz ją w folderze Pobrane. Aby sprawdzić plik, wybierz Wczytaj kopię, a potem Anuluj."};
 $("imp").onclick=()=>$("impf").click();
-$("impf").onchange=async()=>{const f=$("impf").files[0];if(!f)return;try{const a=parseDemo(await f.text());if(confirm("Zastąpić obecne konto demo kopią? Transakcji w kopii: "+a.hist.length+".")){keepCopy("przed_wczytaniem");acc=a;persist();account(true);risk();$("bmsg").textContent="Kopia wczytana."}}catch(e){$("bmsg").textContent=e.message}$("impf").value=""};
+const ask=(a,done)=>{if(!confirm("Kopia jest poprawna: "+about(a)+". Zastąpić nią obecne konto demo? Anuluj niczego nie zmienia."))return "Kopia jest poprawna. Niczego nie zmieniłem.";return swap(a,"przed_wczytaniem")?done:"Nie udało się zabezpieczyć obecnego konta, więc niczego nie zmieniłem."};
+$("impf").onchange=async()=>{const f=$("impf").files[0];if(!f)return;try{$("bmsg").textContent=ask(parseDemo(await f.text()),"Kopia wczytana.")}catch(e){$("bmsg").textContent=e.message}$("impf").value=""};
+$("old").onclick=()=>{try{$("bmsg").textContent=ask(upgrade(checkAccount(JSON.parse(store.get(COPY+"v1")))),"Przywrócono konto sprzed aktualizacji.")}catch(e){$("bmsg").textContent=e.message}};
 addEventListener("resize",()=>last&&!$("tabA").hidden&&draw(last.b,last.k));
 addEventListener("storage",e=>{if(e.key==="rynek_demo"){acc=read();account(true)}});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden){poll();if(Date.now()-runAt>3e5)run()}});
