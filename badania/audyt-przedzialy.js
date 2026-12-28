@@ -1,0 +1,12 @@
+"use strict";
+// Czy 95% przedział naprawdę obejmuje prawdę w 95%? Sztuczne sygnały o znanej średniej 0, 104 tygodnie jak w okresie S.
+const {losowe,klastry,bootstrapT,ostroznie,kwantylT,ogonT}=require("./statystyka"),[,,ziar,RR,BB]=process.argv,R=+RR,B=+BB,Wt=104;
+function probka(z,o){const r=losowe(z),G=()=>Math.sqrt(-2*Math.log(1-r()))*Math.cos(6.283185307*r()),x=[],g=[];let lv=0,reg=G()*o.reg;const pr=o.perz||0;
+  for(let w=0;w<Wt;w++){lv=.85*lv+.5268*.6*G();reg=pr*reg+Math.sqrt(1-pr*pr)*o.reg*G();const v=Math.exp(lv),n=o.dzien?[0,1,2,3,4].filter(()=>r()<o.dzien).length:Math.floor(o.ile*v*(.3+1.4*r()));
+    for(let i=0;i<n;i++){let c=0;for(let j=0;j<4;j++){const a=G();c+=a*a}let e=G()/Math.sqrt(c/4)*.7071;if(o.skos){e=-(Math.exp(.8*G())-Math.exp(.32))/1.3}x.push(v*(e+reg));g.push(w)}}return{x,g}}
+const SC={"niezależne sygnały, ok. 450":{ile:3.6,reg:0},"zależne w tygodniu":{ile:3.6,reg:.35},"zależne także między tygodniami":{ile:3.6,reg:.35,perz:.5},"mało sygnałów, ok. 100":{dzien:.2,reg:.25,perz:.3},"rzadkie duże straty":{ile:3.6,reg:.25,perz:.3,skos:true}};
+for(const s in SC){let n=0;const o={"zwykły (niezależność)":0,"tygodnie":0,"bloki 4 tyg. (t)":0,"najostrożniej":0,"bloki 1 tydz.":0,"bloki 2 tyg.":0,"bloki 4 tyg.":0},p5={},ps={},sz={};for(let k=0;k<R;k++){const d=probka(+ziar*1e6+k,SC[s]);n+=d.x.length;const N=d.x.length,m=d.x.reduce((a,b)=>a+b,0)/N,sd=Math.sqrt(d.x.reduce((a,b)=>a+(b-m)**2,0)/(N-1)/N);
+    const spr=(nm,a,b,p)=>{o[nm]+=a<=0&&b>=0;sz[nm]=(sz[nm]||0)+(b-a);p5[nm]=(p5[nm]||0)+(p<=.05);ps[nm]=(ps[nm]||0)+(p<=.05/26)};
+    spr("zwykły (niezależność)",m-1.96*sd,m+1.96*sd,ogonT(m/sd,N-1));const c=klastry(d.x,d.g),q=kwantylT(.975,c.G-1);spr("tygodnie",c.sr-q*c.se,c.sr+q*c.se,c.p);const c4=klastry(d.x,d.g.map(v=>v>>2)),q4=kwantylT(.975,c4.G-1);spr("bloki 4 tyg. (t)",c4.sr-q4*c4.se,c4.sr+q4*c4.se,c4.p);const O=ostroznie(d.x,d.g,{od:0,tyg:Wt,B:k<R*(+process.argv[5]||1)?B:0,ziarno:k+1});spr("najostrożniej",O.dol,O.gora,O.p);
+    if(k<R*(+process.argv[5]||1))for(const L of[1,2,4]){const w=bootstrapT(d.x,d.g,{od:0,tyg:Wt,L,B,ziarno:k+1});spr(L===1?"bloki 1 tydz.":`bloki ${L} tyg.`,w.dol,w.gora,w.p)}}
+  const Rb=Math.floor(R*(+process.argv[5]||1));console.log(s+", średnio "+(n/R).toFixed(0)+" sygnałów");for(const nm in o){const D=/^bloki \d tyg\.$|^bloki 1 tydz/.test(nm)?Rb:R;console.log(`   ${nm.padEnd(22)} obejmuje ${(100*o[nm]/D).toFixed(1)}%  szerokość ${(sz[nm]/D/(sz["tygodnie"]/R)).toFixed(2)}  fałszywe p<0,05: ${(100*p5[nm]/D).toFixed(1)}%  p<0,0019: ${(100*ps[nm]/D).toFixed(2)}%`)}}

@@ -1,5 +1,5 @@
-# Przynęta: fałszywy, losowy klucz przechodzi tą samą drogą co prawdziwy. Nie jest ukrywany przez GitHub,
-# więc gdyby gdziekolwiek się wypisał, byłoby to widać. Prawdziwego klucza ten proces nie używa.
+# Przynęta: losowe, fałszywe klucze przechodzą tą samą drogą co prawdziwy. GitHub ich nie ukrywa,
+# więc każdy wyciek byłby widoczny. Ten proces nie ma dostępu do prawdziwego sekretu.
 name: Sprawdzenie sposobu użycia klucza
 on:
   push:
@@ -11,18 +11,15 @@ jobs:
   klucz:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - name: Czy sekret istnieje
-        env:
-          TD_KEY: ${{ secrets.TD_KEY }}
-        run: if [ -n "$TD_KEY" ]; then echo "WYNIK sekret TD_KEY jest ustawiony"; else echo "WYNIK sekretu TD_KEY jeszcze nie ma"; fi
-      - name: Przynęta w prawdziwym programie pobierającym
+      - run: git init -q . && git fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$GITHUB_SHA" && git checkout -q FETCH_HEAD
+      - name: Cztery przynęty
         run: |
-          P=$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n'); echo "$P" > /tmp/przyneta
-          KOD=0; TD_KEY="$P" node badania/dane-forex.js forex.json > /tmp/wyjscie 2>&1 || KOD=$?; echo "WYNIK program zakończył się kodem $KOD (oczekiwany 1: fałszywy klucz)"
-          sed 's/^/WYNIK   /' /tmp/wyjscie
-          if grep -qF "$P" /tmp/wyjscie || grep -rqF "$P" . ; then echo "WYNIK PRZYNĘTA WYCIEKŁA"; exit 1; else echo "WYNIK przynęty nie ma w komunikatach ani plikach"; fi
-      - name: Kontrola kontroli
-        run: P=$(cat /tmp/przyneta); echo "x $P" > /tmp/zly; if grep -qF "$P" /tmp/zly; then echo "WYNIK sprawdzenie wykrywa celowy wyciek"; else exit 1; fi
+          P=$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')
+          proba() { KOD=0; TD_KEY="$2" NODE_OPTIONS="$3" timeout 120 node badania/dane-forex.js forex.json > /tmp/w 2>&1 || KOD=$?; sed "s/^/WYNIK $1 (kod $KOD): /" /tmp/w | cut -c1-200; if grep -qF "$P" /tmp/w || grep -rqF "$P" .; then echo "WYNIK $1: PRZYNĘTA WYCIEKŁA"; exit 1; fi; }
+          proba "fałszywy klucz" "$P" ""
+          proba "klucz z enterem na końcu" "$P
+          " ""
+          proba "klucz ze spacją w środku" "aa $P" ""
+          echo 'globalThis.fetch=async(u,o)=>{throw new TypeError("Headers: "+JSON.stringify(o.headers))}' > /tmp/zla-siec.js
+          proba "awaria sieci z kluczem w błędzie" "$P" "--require=/tmp/zla-siec.js"
+          echo "$P" > /tmp/zly; grep -qF "$P" /tmp/zly && echo "WYNIK kontrola wykrywa celowy wyciek"

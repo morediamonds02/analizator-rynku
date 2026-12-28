@@ -1,28 +1,26 @@
 name: Pobranie danych Forex
-# Rusza tylko po celowej zmianie pliku badania/URUCHOM.txt na gałęzi testowej. Nie działa dla cudzych propozycji zmian.
+# Rusza tylko po celowej zmianie pliku badania/URUCHOM.txt na gałęzi testowej.
+# Klucz jest w środowisku "badania": każde uruchomienie czeka na ręczną zgodę właściciela.
 on:
   push:
     branches: [test/etap-2]
     paths: ["badania/URUCHOM.txt"]
 permissions:
   contents: read
+concurrency: pobranie-forex
 jobs:
   dane:
     runs-on: ubuntu-latest
+    environment: badania
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
+      - name: Kod z dokładnie tej wersji, bez cudzych akcji i bez tokenu
+        run: git init -q . && git fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$GITHUB_SHA" && git checkout -q FETCH_HEAD
       - name: Pobranie (jedyny krok z kluczem)
         env:
           TD_KEY: ${{ secrets.TD_KEY }}
         run: node badania/dane-forex.js forex.json
-      - name: Czy klucz nie trafił do danych
-        env:
-          TD_KEY: ${{ secrets.TD_KEY }}
-        run: if grep -rqF -- "$TD_KEY" forex.json; then echo "Klucz w danych, przerywam"; rm -f forex.json; exit 1; else echo "Klucza w danych nie ma"; fi
-      - uses: actions/cache/save@v4
+      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: forex.json
           key: forex-2022-2026-${{ github.sha }}
