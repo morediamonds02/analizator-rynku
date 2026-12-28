@@ -54,7 +54,7 @@ with sync_playwright() as p:
     tab('A'); g.select_option('#pair','EUR/USD'); g.wait_for_timeout(500); g.reload(); g.wait_for_timeout(600); g.select_option('#pair','EUR/USD'); g.wait_for_timeout(400); ok('po odświeżeniu Forex prosi o klucz','klucz' in T('warn'))
     tab('U'); g.fill('#key',KEY); g.click('#save'); tab('A'); g.wait_for_timeout(700); ok('Forex działa z kluczem','EUR/USD' in T('price'),T('warn')); ok('klucz nie jest zapisany: localStorage, sessionStorage, cookies, IndexedDB, Cache, adres',KEY not in g.evaluate('(async()=>JSON.stringify(localStorage)+JSON.stringify(sessionStorage)+document.cookie+location.href+JSON.stringify(await indexedDB.databases())+JSON.stringify(self.caches?await caches.keys():[])+document.documentElement.outerHTML)()'))
     ok('klucza nie ma w konsoli',not any(KEY in x for x in logs))
-    g.evaluate('last.atr=.0013;last.s=4;risk()'); ok('za duże ryzyko: sygnał i przyciski zablokowane','Zablokowany' in T('sig') and g.is_disabled('#buy') and g.is_disabled('#sell'),T('sig'))
+    g.evaluate('last.atr=.0013;last.s=4;risk()'); ok('za duże ryzyko: blokuje tylko transakcję demo, nie sygnał','zablokowana' in T('risk') and 'ablokowan' not in T('sig') and g.is_disabled('#buy') and g.is_disabled('#sell'),T('sig'))
     if SHOT: g.screenshot(path=SHOT+'/B.png',full_page=True)
     g.evaluate('last.atr=.0004;last.s=4;risk()'); g.select_option('#sl','1'); ok('mały stop loss: 0,01 lota dozwolone','0,01 lota' in T('risk') and not g.is_disabled('#buy'),T('risk'))
     g.click('#scan'); g.wait_for_timeout(1200); ok('skan Forex działa',T('scanT').count('/')>=5,T('scanT'))

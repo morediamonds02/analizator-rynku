@@ -144,7 +144,7 @@ button.buy{background:var(--up);color:#04231a}button.sell{background:var(--down)
 </section>
 <section>
   <h2>Jak liczy demo</h2>
-  <p class="small">Wielkość pozycji liczy się sama z kapitału 110 USD i ryzyka 0,5%, czyli planowanej straty do 0,55 USD na transakcję razem z kosztami. To plan, a nie gwarancja. Jeśli nawet 0,01 lota przekracza ten limit, transakcja jest zablokowana. Przy luce cenowej, poślizgu lub większym spreadzie strata może być większa.</p>
+  <p class="small">Wielkość pozycji liczy się sama z kapitału 110 USD i ryzyka 0,5%, czyli planowanej straty do 0,55 USD na transakcję razem z kosztami. To plan, a nie gwarancja. Jeśli nawet 0,01 lota przekracza ten limit, transakcja demo jest zablokowana. Sygnał kupna lub sprzedaży nie zależy od kapitału. Przy luce cenowej, poślizgu lub większym spreadzie strata może być większa.</p>
   <p class="small">Stop loss zamyka pozycję w demo po poziomie zlecenia, a przy luce po pierwszej dostępnej cenie za tym poziomem. Spóźnione dane przesuwają tylko chwilę wykrycia. Prawdziwy broker wykonałby zlecenie po swojej cenie, która może być inna.</p>
   <p class="small">Koszt krypto: 0,1% przy otwarciu i 0,1% przy zamknięciu. Koszt Forex: przyjęty spread. Opłat za trzymanie pozycji przez noc nie ma, więc prawdziwy wynik byłby zwykle trochę gorszy.</p>
   <p class="small">Pozycja zamyka się sama po stracie połowy wkładu, po stop lossie albo take proficie. Gdy strona była zamknięta, program po powrocie sprawdza kursy z tego czasu. Jeśli w jednej świecy padły oba poziomy, przyjmuje gorszy.</p>
@@ -389,7 +389,7 @@ async function open(side){if(ordering)return;const d=last,lev=+$("lev").value;
   if(!d||d.p!==$("pair").value)return say("Najpierw poczekaj na analizę tego rynku.");
   const s=+$("sl").value,t=+$("tp").value;ordering=true;setBtn();
   try{const v=await fresh(d.p),z=sizing(d.p,side,v,s*d.atr,lev); // liczone jeszcze raz na świeżym kursie
-    if(!z.ok)throw Error("Zablokowane: "+z.short+". "+z.why);
+    if(!z.ok)throw Error("Transakcja demo zablokowana: "+z.short+". "+z.why);
     const m=z.m;if(m>freeCash())throw Error("Za mało wolnych środków. Masz "+usd(freeCash())+".");
     const o={id:acc.id++,p:d.p,side,m,lev,e:v+side*half(d.p,v),px:v,sl:s?v-side*s*d.atr:0,tp:t?v+side*t*d.atr:0,t:Date.now(),chk:Math.ceil(Date.now()/6e4)*6e4,v:2,u:z.units,lots:z.lots,risk:z.risk};
     if(o.sl<0)o.sl=0;if(o.tp<0)o.tp=0;
@@ -426,9 +426,8 @@ function account(force){const eq=acc.bal+acc.pos.reduce((a,o)=>a+val(o),0),d=eq-
   acc.pos.forEach(o=>{const r=$("r"+o.id),v=val(o);if(r){r.textContent=sg(v);r.className=cls(v);$("n"+o.id).textContent=num(o.px||o.e)}})}
 function risk(){setBtn();if(!last){$("risk").textContent="";$("stake").value="";return}
   const sd=side(last.s),z=planFor(sd||1,last.price);$("stake").value=z.ok?z.m.toFixed(2):"";
-  $("risk").textContent=z.ok?"Wielkość: "+size({p:last.p,lots:z.lots,u:z.units})+" ("+usd(z.N)+"). Planowana strata przy stop lossie: ok. "+usd(z.risk)+" z kosztami, limit planu "+usd(z.limit)+". Przy luce lub poślizgu może być większa."+(isFx(last.p)?" Stop loss "+nf(z.pips,1)+" pipsa + spread "+nf(z.spread,1)+". Pips dla 0,01 lota: "+nf(z.pip,3)+" USD.":""):"Zablokowane: "+z.short+". "+z.why;
-  const w=sd&&!z.ok?blocked(z):word(sd);$("sig").textContent=w[0];$("sig").className="sig "+w[1]}
-const blocked=z=>["■ Zablokowany: "+z.short,"dim"];
+  $("risk").textContent=z.ok?"Wielkość: "+size({p:last.p,lots:z.lots,u:z.units})+" ("+usd(z.N)+"). Planowana strata przy stop lossie: ok. "+usd(z.risk)+" z kosztami, limit planu "+usd(z.limit)+". Przy luce lub poślizgu może być większa."+(isFx(last.p)?" Stop loss "+nf(z.pips,1)+" pipsa + spread "+nf(z.spread,1)+". Pips dla 0,01 lota: "+nf(z.pip,3)+" USD.":""):"Transakcja demo zablokowana: "+z.short+". "+z.why+" Sygnał powyżej nie zależy od wielkości konta.";
+}
 function levs(){const p=$("pair").value,mx=isFx(p)?FX[p][2]:2,old=+$("lev").value||1;$("lev").replaceChildren(...[1,2,5,10,20,30].filter(x=>x<=mx).map(x=>new Option("× "+x,x)));$("lev").value=isFx(p)?(old>=10&&old<=mx?old:20):(old<=mx?old:1); // na Forex 0,01 lota mieści się w 110 USD dopiero przy większej dźwigni
   $("scan").textContent=isFx(p)?"Skanuj Forex":"Skanuj krypto"}
 function head(){$("price").textContent=last.p+"  "+num(last.price)+"  ·  punkty "+(last.s>0?"+":"")+last.s+" z 5"}
@@ -466,7 +465,7 @@ async function run(){const my=++token,p=$("pair").value,tf=$("tf").value;runAt=D
   catch(e){if(my!==token)return;empty(e.message);$("status").textContent=""}}
 async function scan(){if(scanning)return;scanning=true;$("scan").disabled=true;$("scanBox").hidden=false;$("scanT").replaceChildren();const tf=$("tf").value,list=isFx($("pair").value)?Object.keys(FX):CR;
   for(const p of list){const tr=$("scanT").insertRow();tr.insertCell().textContent=p;const a=tr.insertCell(),z=tr.insertCell();a.textContent="…";
-    try{const d=await load(p,tf),k=calc(d.b),s=score(k,d.b.length-1),q=side(s),z=q&&sizing(p,q,d.price,+$("sl").value*k.atr.at(-1),isFx(p)?20:1),w=q&&!z.ok?blocked(z):word(q);a.textContent=w[0];a.className=w[1];z.textContent=(s>0?"+":"")+s}
+    try{const d=await load(p,tf),k=calc(d.b),s=score(k,d.b.length-1),w=word(side(s));a.textContent=w[0];a.className=w[1];z.textContent=(s>0?"+":"")+s}
     catch(e){a.textContent=e.message;a.className="dim";z.textContent="–";if(/imit|klucz|połączenia|ogranicza/.test(e.message))break}}
   scanning=false;$("scan").disabled=false;$("scanBox").scrollIntoView({behavior:"smooth"})}
 let cur="A";
