@@ -1,0 +1,2 @@
+Pierwsze pobranie krypto: BTC, ETH, SOL, BNB, XRP, 2022-01-01 – 2026-06-30, M15 i H1, Binance, UTC.
+Zgoda właściciela: 2026-12-28, 20:52. Bez uruchamiania 26 testów.
