@@ -1,0 +1,13 @@
+"use strict";
+// ZAMROŻONE przed końcową symulacją. Opis i kryteria: docs/WALIDACJA_KRYTERIA.md. Sumy kontrolnej pilnuje test.
+const TYP="typowe",DL="długa zależność",ST="rzadkie duże straty",EX="skrajne (tylko informacja)";
+module.exports={
+ przedzialy:{ziarno:710000003,proby:20000,tygodnie:104,przewaga:4.5,sc:{
+  "niezależne, więcej sygnałów w burzliwych tygodniach":[TYP,{}],"niezależne, równa liczba sygnałów":[TYP,{skupienie:false}],"zależne w tygodniu":[TYP,{ma:.8}],"bardzo grube ogony":[TYP,{df:3}],"ok. 100 sygnałów":[TYP,{dni:5,szansa:.2}],"ok. 60 sygnałów":[TYP,{dni:5,szansa:.12}],"zmienność z pamięcią miesięcy":[TYP,{vol:1,volPerz:.95}],"w połowie okresu zmienność ×3":[TYP,{zlam:3}],
+  "pamięć ok. 1,5 tygodnia (0,5)":[DL,{reg:.35,perz:.5}],"pamięć ok. 3 tygodni (0,7)":[DL,{reg:.35,perz:.7}],"pamięć ok. 5 tygodni (0,8)":[DL,{reg:.35,perz:.8}],"pamięć ok. 10 tygodni (0,9)":[DL,{reg:.35,perz:.9}],"słabsza, ok. 10 tygodni (0,9)":[DL,{reg:.2,perz:.9}],"fazy ok. 4 tygodni":[DL,{reg:.3,trwanie:4}],"fazy ok. 8 tygodni":[DL,{reg:.3,trwanie:8}],"25 sygnałów na tydzień, pamięć 0,5":[DL,{ile:25,reg:.15,perz:.5}],
+  "strata 3% sygnałów":[ST,{strata:.03}],"strata 1,5% sygnałów":[ST,{strata:.015}],"skośne straty, pamięć 0,3":[ST,{skos:1,reg:.25,perz:.3}],"strata 3% i pamięć 0,7":[ST,{strata:.03,reg:.35,perz:.7}],"strata 1,5% i fazy 4 tygodni":[ST,{strata:.015,reg:.3,trwanie:4}],
+  "pamięć ok. 20 tygodni (0,95)":[EX,{reg:.35,perz:.95}],"fazy ok. 13 tygodni":[EX,{reg:.3,trwanie:13}],"fazy ok. 26 tygodni":[EX,{reg:.3,trwanie:26}],"strata 0,5% sygnałów":[EX,{strata:.005}]}},
+ k3:{ziarno:810000019,proby:2000,B:499,probyV3:300,BV3:199,sc:{
+  "0a tylko korelacja":{},"0b własna zmienność BTC":{wlasna:1},"0c moneta z odwrotem":{arA:-.08,wlasna:1},"0d moneta z kontynuacją":{arA:.08,wlasna:1},"0e słabsza reakcja na duże ruchy":{nielin:1,arA:.08,wlasna:1},"0f odwrót po dużych ruchach":{duzy:-.2,wlasna:1},"0g BTC podnosi zmienność monety":{volLag:1,wlasna:1},"0h zmienność GARCH z asymetrią":{garch:1},"0i zmienna korelacja":{korel:1,wlasna:1},"0j zmienne fazy odwrotu i kontynuacji":{fazyAr:1,arA:.1,wlasna:1},"0k wspólne skoki":{skoki:1},"0l zmienność z pamięcią miesięcy":{dluga:1,wlasna:1},"0m własny momentum BTC":{arB:.08,wlasna:1},"0n wszystko naraz":{garch:1,korel:1,fazyAr:1,arA:.08,skoki:1,volLag:1},
+  "1a wyprzedzanie 5%":{lag:.05,wlasna:1},"1b wyprzedzanie 12%":{lag:.12,wlasna:1},"1c wyprzedzanie 25%":{lag:.25,wlasna:1}}},
+ calosc:{ziarno:910000027,zerowe:{"zwykły":1000,"dlugi":1000,"skoki":1000},B:199,przewaga:{proby:200,P1:[.15,.3,.6],P2:[.15,.3,.6],P4:[.15,.3,.6],P3:[.4,.7,1]}}};

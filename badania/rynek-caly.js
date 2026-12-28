@@ -1,0 +1,15 @@
+"use strict";
+// Osiem sztucznych rynków M15, 2022-01-01 – 2026-06-30, bez żadnej przewagi. Potem można dołożyć przewagę o znanej wielkości.
+const R=require("./reguly26"),{losowe}=require("./statystyka"),T=require("./testy26"),{N,START,Q}=R;
+const CENY={"BTC/USDT":45000,"ETH/USDT":3000,"SOL/USDT":100,"BNB/USDT":400,"XRP/USDT":.8,"EUR/USD":1.1,"GBP/USD":1.27,"USD/JPY":140},SIG={"BTC/USDT":.0028,"ETH/USDT":.0036,"SOL/USDT":.005,"BNB/USDT":.0033,"XRP/USDT":.0045,"EUR/USD":.00035,"GBP/USD":.00042,"USD/JPY":.00045};
+let otw=null;function otwarte(){if(otw)return otw;otw=new Uint8Array(N);for(let i=0;i<N;i++){const l=R.lokalnie("America/New_York",START+i*Q);otw[i]=!(l.dzien===6||l.dzien===5&&l.godz>=17||l.dzien===0&&l.godz<17)}return otw}
+// o.typ: "zwykły" | "dlugi" (zmienność z pamięcią miesięcy) | "skoki"; o.lag: ruch BTC z poprzedniej świecy przechodzi na monety (P3)
+function zmiany(z,o={}){const r=losowe(z);let zap=null;const G=()=>{if(zap!==null){const q=zap;zap=null;return q}const a=Math.sqrt(-2*Math.log(1-r())),b=6.283185307179586*r();zap=a*Math.sin(b);return a*Math.cos(b)},gr=()=>{const u=r();return G()*(u<.08?2.2:u<.5?.95:.74)}; // mieszanka: grube ogony
+  const x={},stan={};for(const m of R.RYNKI){x[m]=new Float64Array(N);stan[m]=0}const ot=otwarte(),pd=o.typ==="dlugi"?.9999:.9995,sd=Math.sqrt(1-pd*pd)*(o.typ==="dlugi"?.7:.45);let wK=0,wF=0,f=0,pB=0;const por=Array.from({length:96},(_,i)=>Math.exp(.35*Math.sin(6.283*(i/96-.3))));
+  for(let i=0;i<N;i++){wK=pd*wK+sd*G();wF=pd*wF+sd*G();f=.93*f+.37*.4*G();const vK=Math.exp(wK+f)*por[i%96],vF=Math.exp(wF+.5*f)*por[i%96];let k=gr();if(o.typ==="skoki"&&r()<.001)k+=(r()<.5?-1:1)*(6+6*r());const uB=x["BTC/USDT"][i]=SIG["BTC/USDT"]*vK*k;
+    for(const m of R.KRYPTO)if(m!=="BTC/USDT")x[m][i]=SIG[m]*vK*(.75*k+.66*gr())+(o.lag||0)*pB;pB=uB;if(ot[i]){const u=gr();for(const m of R.FOREX)x[m][i]=SIG[m]*vF*((m==="USD/JPY"?-.6:.7)*u+.75*gr())}}
+  return{x,z}}
+function ceny({x,z}){const r=losowe(z^0x5bd1e995),ot=otwarte(),d={};for(const m of R.RYNKI){const f=R.fx(m),g={o:new Float64Array(N).fill(NaN),h:new Float64Array(N).fill(NaN),l:new Float64Array(N).fill(NaN),c:new Float64Array(N).fill(NaN)};let p=Math.log(CENY[m]);let luka=0;for(let i=0;i<N;i++){const a=p;p+=x[m][i];if(f&&!ot[i])continue;if(luka>0){luka--;continue}if(r()<4e-5){luka=Math.floor(r()*8);continue}const s=SIG[m]*.35;g.o[i]=Math.exp(a);g.c[i]=Math.exp(p);g.h[i]=Math.exp(Math.max(a,p)+s*r());g.l[i]=Math.exp(Math.min(a,p)-s*r())}d[m]=R.przygotuj(g)}return d}
+// Dokłada przewagę: po każdym sygnale hipotezy ruch w jej stronę, rozłożony równo na horyzont. Wielkość = koszt + k · rozrzut wyniku.
+function zPrzewaga(b,hip,k){const d0=ceny(b),x={...b.x};for(const m of R.RYNKI)x[m]=b.x[m].slice();for(const t of R.TESTY){if(t.hip!==hip)continue;for(const o in R.OKRESY){const s=R.sygnaly(t,d0,o).syg,tr=T.transakcje(t,d0[t.rynek],s),sd=Math.sqrt(tr.reduce((a,v)=>a+v.brutto**2,0)/tr.length);for(const{j,s:zn}of s){const e=(T.koszt(t,d0[t.rynek].o[j],0)+k*sd)*zn/t.h;for(let i=j;i<j+t.h;i++)x[t.rynek][i]+=e}}}return ceny({x,z:b.z})}
+module.exports={zmiany,ceny,zPrzewaga};
