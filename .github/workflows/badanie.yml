@@ -1,0 +1,22 @@
+name: Badanie Etapu 2
+on:
+  push:
+    branches: [test/etap-2]
+    paths: ["badania/**"]
+permissions:
+  contents: read
+jobs:
+  badanie:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/cache@v4
+        with:
+          path: dane.json
+          key: dane-${{ hashFiles('badania/dane.js') }}
+      - run: test -f dane.json || node badania/dane.js dane.json
+      - run: node --max-old-space-size=6000 badania/etap2.js dane.json
