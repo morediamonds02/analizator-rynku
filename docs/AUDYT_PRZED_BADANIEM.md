@@ -95,3 +95,4 @@ Zasady v3 mają tę samą sumę kontrolną. 26 testów (8+6+4+8), Holm 0,05/26, 
 7. Spready i poślizgi z przeszłości są szacowane.
 8. Ustawień konta GitHub nie da się stąd sprawdzić: lista osób z dostępem, zgody na procesy z zewnątrz, istnienie środowiska `badania`.
 9. GitHub, Twelve Data i telefon właściciela są poza naszą kontrolą. Klucz jest darmowy i można go w każdej chwili wymienić.
+10. **Program liczący 26 testów jeszcze nie istnieje.** Gotowe i sprawdzone są jego części statystyczne (E1, E2) oraz program pobierający dane. Całość, razem z E3, trzeba napisać i sprawdzić na sztucznych danych, zanim zobaczy prawdziwe.
