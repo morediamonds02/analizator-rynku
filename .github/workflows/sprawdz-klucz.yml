@@ -1,0 +1,22 @@
+# Sprawdza sposób przekazania klucza. Prawdziwego klucza nie używa: pokazuje tylko, czy sekret jest ustawiony.
+name: Sprawdzenie sposobu użycia klucza
+on:
+  push:
+    branches: [test/etap-2]
+    paths: [".github/workflows/sprawdz-klucz.yml"]
+permissions:
+  contents: read
+jobs:
+  klucz:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Czy sekret istnieje
+        env:
+          TD_KEY: ${{ secrets.TD_KEY }}
+        run: if [ -n "$TD_KEY" ]; then echo "WYNIK sekret TD_KEY jest ustawiony"; else echo "WYNIK sekretu TD_KEY jeszcze nie ma"; fi
+      - name: Nagłówek zamiast adresu (publiczny klucz demo)
+        run: |
+          U='https://api.twelvedata.com/time_series?symbol=EUR/USD&interval=1h&outputsize=1'
+          echo "WYNIK z nagłówkiem: $(curl -s -H 'Authorization: apikey demo' "$U" | head -c 160 | tr '\n' ' ')"
+          echo "WYNIK bez klucza: $(curl -s "$U" | head -c 160 | tr '\n' ' ')"
+          echo "WYNIK zgoda dla przeglądarki:"; curl -s -o /dev/null -D - -X OPTIONS -H 'Origin: https://morediamonds02.github.io' -H 'Access-Control-Request-Method: GET' -H 'Access-Control-Request-Headers: authorization' "$U" | grep -iE '^HTTP|access-control' | sed 's/^/WYNIK   /'
