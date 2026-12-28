@@ -21,7 +21,7 @@ jobs:
       - name: Przynęta w prawdziwym programie pobierającym
         run: |
           P=$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n'); echo "$P" > /tmp/przyneta
-          TD_KEY="$P" node badania/dane-forex.js forex.json > /tmp/wyjscie 2>&1; echo "WYNIK program zakończył się kodem $?"
+          KOD=0; TD_KEY="$P" node badania/dane-forex.js forex.json > /tmp/wyjscie 2>&1 || KOD=$?; echo "WYNIK program zakończył się kodem $KOD (oczekiwany 1: fałszywy klucz)"
           sed 's/^/WYNIK   /' /tmp/wyjscie
           if grep -qF "$P" /tmp/wyjscie || grep -rqF "$P" . ; then echo "WYNIK PRZYNĘTA WYCIEKŁA"; exit 1; else echo "WYNIK przynęty nie ma w komunikatach ani plikach"; fi
       - name: Kontrola kontroli
