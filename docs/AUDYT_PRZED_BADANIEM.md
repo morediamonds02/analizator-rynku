@@ -34,24 +34,27 @@ Dlaczego v3 dawała za dużo sygnałów: duży ruch BTC przenoszony był na dob�
 Uwaga o przyszłości: test miesza dane z całego okresu, bo ocenia zakończone badanie. Nie tworzy sygnałów. Same sygnały korzystają tylko z przeszłości.
 
 ## 2. Przedziały ufności
-104 tygodnie, prawdziwa średnia 0. Cel: przedział obejmuje prawdę w 95%, a p < 0,0019 zdarza się w 0,19%.
+104 tygodnie, prawdziwa średnia 0, 12 000 prób na wiersz (bootstrap 3 000). Cel: przedział obejmuje prawdę w 95%, a p < 0,0019 zdarza się w 0,19%.
 
 | Sztuczne sygnały | Zwykły | Tygodnie (v3) | Bootstrap 4 tyg. | **Najostrożniej (E2)** |
 |---|---|---|---|---|
-| niezależne | 94,8% | 94,6% | 92,7% | **96,3%** |
-| zależne w tygodniu | **83,9%** | 94,3% | 92,4% | **95,8%** |
-| zależne przez wiele tygodni | **73,2%** | **85,9%** | 89,6% | **92,0%** |
-| mało sygnałów, ok. 100 | 94,0% | 95,0% | 92,1% | **96,8%** |
-| rzadkie duże straty | 84,2% | 90,9% | 91,1% | **94,8%** |
+| niezależne | 95,2% | 94,8% | 93,1% | **96,5%** |
+| zależne w tygodniu | **83,1%** | 94,7% | 92,0% | **96,3%** |
+| zależne przez wiele tygodni | **71,7%** | **86,1%** | 89,3% | **92,4%** |
+| mało sygnałów, ok. 100 | 94,0% | 94,9% | 92,1% | **96,5%** |
+| rzadkie duże straty | 84,4% | 91,8% | 91,0% | **94,8%** |
 
-| Szansa fałszywego odkrycia w 26 testach | Tygodnie (v3) | Najostrożniej (E2) |
+| Szansa choć jednego fałszywego odkrycia w 26 testach (gdyby testy były niezależne) | Tygodnie (v3) | Najostrożniej (E2) |
 |---|---|---|
 | przypadek typowy | ok. 5% | ok. 2% |
-| zależność przez wiele tygodni, wszystkie rynki naraz | **ok. 28%** | ok. 6–9% |
+| rzadkie duże straty | ok. 17% | ok. 7% |
+| zależność przez wiele tygodni | **ok. 27%** | **ok. 9%** |
+
+Cena: przedziały E2 są szersze o 11–27%, więc słabsze zjawiska trudniej zaliczyć.
 
 **Długość bloku.** Najdłuższy horyzont to 24 godziny, a σ i warunki sygnału sięgają 5 dni wstecz. Tydzień obejmuje więc bezpośrednie nakładanie się informacji. Blok 4 tygodni dodaje ochronę przed dłuższymi okresami rynku, a wciąż zostawia 26 bloków w okresie S. Dłuższe bloki dałyby ich za mało do wiarygodnego błędu. Długość ustalono przed zobaczeniem danych i nie będzie dobierana.
 
-**Sam block bootstrap nie wystarcza**: przy 104 tygodniach daje za wąskie przedziały (92–93%). Dlatego jest jedną z trzech metod.
+**Sam block bootstrap nie wystarcza**: przy 104 tygodniach daje za wąskie przedziały (89–93%). Dlatego jest jedną z trzech metod.
 
 **W raporcie:** brutto i netto osobno, np. `+0,012% [−0,031%; +0,055%]`, z liczbą sygnałów i tygodni z sygnałem. Koszt jest stały, więc przesuwa przedział netto. W wariancie pesymistycznym przedział liczony jest od nowa, bo zmienia się wejście.
 
@@ -66,6 +69,18 @@ Wyniki i poprawki: `tests/badanie-zasady.test.js`, proces „Sprawdzenie sposobu
 | Cudze akcje wskazane numerem, który można podmienić | przypięte do dokładnej wersji; przed użyciem klucza nie działa żadna |
 | Klucz z enterem lub spacją mógłby trafić do komunikatu błędu | przycięcie i kontrola formatu bez pokazywania |
 | Przekierowanie na inny adres | odrzucane |
+
+| Miejsce | Wynik kontroli |
+|---|---|
+| Logi | cztery przynęty (zły klucz, enter, spacja, awaria sieci z kluczem w treści błędu): żaden wyciek |
+| Pull requesty | proces z kluczem na nie nie reaguje; GitHub nie daje sekretów procesom z cudzych kopii |
+| Artefakty i pliki | brak artefaktów; plik z danymi nie powstanie, jeśli zawierałby klucz |
+| Historia Git | brak ciągów o wyglądzie klucza poza jawnie fałszywym z testów |
+| Pages i przeglądarka | strona nie zawiera klucza ani odwołania do sekretu |
+
+Uwaga: jeśli środowisko `badania` nie zostanie utworzone ręcznie, GitHub założy je sam **bez ochrony**. Trzeba je ustawić przed dodaniem klucza. Sekret nie może równocześnie leżeć w sekretach repozytorium.
+
+Osobna sprawa: wersja na `main` wysyła klucz wpisany ręcznie w programie w adresie zapytania. Poprawka jest tylko na gałęzi testowej.
 
 ## 4. Protokół bez zmian
 Zasady v3 mają tę samą sumę kontrolną. 26 testów (8+6+4+8), Holm 0,05/26, okresy S/A/B, koszty, progi 60 i 150 sygnałów oraz zamknięty okres od 2026-07-01 są niezmienione.
