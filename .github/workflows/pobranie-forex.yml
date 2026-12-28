@@ -1,6 +1,5 @@
 name: Pobranie danych Forex
-# Rusza tylko po celowej zmianie pliku badania/URUCHOM.txt na gałęzi testowej.
-# Klucz jest w środowisku "badania": każde uruchomienie czeka na ręczną zgodę właściciela.
+# Trzy zamki: plik startowy badania/URUCHOM.txt, zgoda w badania/ZGODA.json i ręczne zatwierdzenie środowiska "badania".
 on:
   push:
     branches: [test/etap-2]
@@ -12,15 +11,27 @@ jobs:
   dane:
     runs-on: ubuntu-latest
     environment: badania
-    timeout-minutes: 45
+    timeout-minutes: 120
     steps:
-      - name: Kod z dokładnie tej wersji, bez cudzych akcji i bez tokenu
+      - name: Kod z dokładnie tej wersji, bez tokenu
         run: git init -q . && git fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$GITHUB_SHA" && git checkout -q FETCH_HEAD
-      - name: Pobranie (jedyny krok z kluczem)
+      - name: Czy jest zgoda właściciela
+        run: node badania/zgoda.js pobieranie_forex
+      - name: Części pobrane wcześniej
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: forex
+          key: forex-2022-2026-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: forex-2022-2026-
+      - name: Pobranie albo wznowienie (jedyny krok z kluczem)
         env:
           TD_KEY: ${{ secrets.TD_KEY }}
-        run: node badania/dane-forex.js forex.json
-      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+          NODE_OPTIONS: ""
+        run: node badania/dane-forex.js pobierz forex
+      - name: Zachowanie części, także po przerwaniu
+        if: always()
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
-          path: forex.json
-          key: forex-2022-2026-${{ github.sha }}
+          path: forex
+          key: forex-2022-2026-${{ github.run_id }}-${{ github.run_attempt }}
+      - run: node badania/dane-forex.js sprawdz forex

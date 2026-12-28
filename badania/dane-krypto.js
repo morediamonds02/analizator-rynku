@@ -1,12 +1,9 @@
 "use strict";
 // Pobieranie świec M15 i H1 z publicznego API Binance: BTC, ETH, SOL, BNB, XRP, 2022-01-01 – 2026-06-30. Bez klucza i bez konta.
-// Moduł nie ma domyślnego dostępu do sieci: funkcję sieciową podaje wywołujący. Polecenie "pobierz" działa tylko, gdy ZGODA.json na to pozwala.
-//   node dane-krypto.js pobierz katalog | sprawdz katalog | zloz katalog plik.json
-const fs=require("fs"),path=require("path"),crypto=require("crypto"),{START,KONIEC,KRYPTO}=require("./reguly26");
+// Funkcję sieciową podaje wywołujący; z wiersza poleceń daje ją tylko zgoda.js.
+//   node dane-krypto.js pobierz katalog | sprawdz katalog | zloz katalog plik.json | porownaj katalog1 katalog2
+const{START,KONIEC,KRYPTO}=require("./reguly26"),{Stop,zrodlo,polecenia}=require("./pobieranie");
 const ADRES="https://data-api.binance.vision/api/v3/klines",IV={"15m":9e5,"1h":36e5},NAZWA={"15m":"15min","1h":"1h"},LIMIT=1000,PROBY=6;
-const sha=t=>crypto.createHash("sha256").update(t).digest("hex"),spijN=ms=>new Promise(r=>setTimeout(r,ms));
-class Stop extends Error{} // błąd, przy którym ponawianie nie ma sensu
-const zapisz=(p,t)=>{fs.writeFileSync(p+".tmp",t);fs.renameSync(p+".tmp",p)}; // przerwany zapis nie zostawia połowy pliku
 function plan({pary=KRYPTO,start=START,koniec=KONIEC}={}){if(koniec>KONIEC)throw new Stop("Okres od 2026-07-01 jest zamknięty");const o=[];for(const p of pary)for(const iv in IV){const ms=IV[iv],s=p.replace("/","");if((koniec-start)%ms||start%ms)throw new Stop("Zakres nie pasuje do świec "+iv);for(let t=start,n=0;t<koniec;t+=LIMIT*ms,n++){const k=Math.min(t+LIMIT*ms,koniec);o.push({id:`${s}-${iv}/${String(n).padStart(4,"0")}`,para:p,symbol:s,iv,od:t,do:k,ile:(k-t)/ms})}}return o}
 const adres=c=>`${ADRES}?symbol=${c.symbol}&interval=${c.iv}&startTime=${c.od}&endTime=${c.do-1}&limit=${LIMIT}`;
 // Budowa odpowiedzi. Wartości cen ocenia dopiero raport jakości: podejrzanych świec nie poprawiamy ani nie ukrywamy.
@@ -19,13 +16,6 @@ async function zapytaj(c,{siec,spij,pisz}){let kod="";for(let n=0;n<PROBY;n++){i
 // Strona krótsza niż zamówiona może być luką giełdy albo uciętą odpowiedzią: przyjmujemy ją dopiero po dwóch identycznych odczytach z rzędu
 async function czesc(c,o){let a=await zapytaj(c,o),odczyty=1;const pelna=x=>new Set(x.map(w=>w[0])).size===c.ile;while(!pelna(a)){if(odczyty>=5)throw Error(`${c.id}: kolejne odczyty dają różne wyniki`);await o.spij(1500);const b=await zapytaj(c,o);odczyty++;if(JSON.stringify(a)===JSON.stringify(b))break;a=b}return{sw:a,odczyty}}
 const parametry=z=>({wersja:1,adres:ADRES,start:z.start??START,koniec:z.koniec??KONIEC,pary:z.pary??KRYPTO,limit:LIMIT});
-function manifest(kat,z){const p=path.join(kat,"manifest.json"),par=parametry(z);if(!fs.existsSync(p))return{parametry:par,czesci:{}};let m;try{m=JSON.parse(fs.readFileSync(p,"utf8"))}catch{throw new Stop("Uszkodzony manifest: usuń katalog i pobierz od nowa")}if(JSON.stringify(m.parametry)!==JSON.stringify(par))throw new Stop("Katalog zawiera dane pobrane z innymi ustawieniami");return m}
-const dobra=(kat,m,c)=>{const q=m.czesci[c.id],p=path.join(kat,c.id+".json");return!!q&&fs.existsSync(p)&&sha(fs.readFileSync(p))===q.sha256};
-async function pobierz(kat,{siec,spij=spijN,pisz=()=>{},przerwa=250,...z}={}){if(typeof siec!=="function")throw new Stop("Brak zgody na połączenie z siecią");fs.mkdirSync(kat,{recursive:true});const m=manifest(kat,z),P=plan(z);let nowe=0,gotowe=0,naprawione=0;
-  for(const c of P){if(dobra(kat,m,c)){gotowe++;continue}if(m.czesci[c.id])naprawione++;const{sw,odczyty}=await czesc(c,{siec,spij,pisz}),t=JSON.stringify(sw),f=path.join(kat,c.id+".json");fs.mkdirSync(path.dirname(f),{recursive:true});zapisz(f,t);m.czesci[c.id]={sha256:sha(t),swiec:sw.length,zamowione:c.ile,odczyty};zapisz(path.join(kat,"manifest.json"),JSON.stringify(m,null,1));nowe++;if(sw.length!==c.ile)pisz(`${c.id}: ${sw.length} z ${c.ile} świec, potwierdzone`);await spij(przerwa)}
-  return{czesci:P.length,nowe,gotowe,naprawione}}
-function sprawdz(kat,z={}){const m=manifest(kat,z),P=plan(z),brak=P.filter(c=>!m.czesci[c.id]).map(c=>c.id),zle=P.filter(c=>m.czesci[c.id]&&!dobra(kat,m,c)).map(c=>c.id);return{czesci:P.length,brak,zle,ok:!brak.length&&!zle.length}}
-// Składa sprawdzone części w jeden plik, zawsze identyczny dla tych samych części
-function zloz(kat,z={}){const s=sprawdz(kat,z);if(!s.ok)throw Error(`Dane niekompletne: brakuje ${s.brak.length}, uszkodzonych ${s.zle.length} części`);const W={};for(const c of plan(z)){const l=((W[c.para]??={})[NAZWA[c.iv]]??=[]);for(const w of JSON.parse(fs.readFileSync(path.join(kat,c.id+".json"),"utf8")))l.push({t:w[0],o:+w[1],h:+w[2],l:+w[3],c:+w[4],v:+w[5]})}return W}
-module.exports={ADRES,plan,adres,pobierz,sprawdz,zloz,sprawdzOdpowiedz,Stop};
-if(require.main===module)(async()=>{const[,,co,kat,plik]=process.argv;if(!kat)throw Error("Użycie: pobierz|sprawdz|zloz katalog [plik.json]");if(co==="pobierz"){if(JSON.parse(fs.readFileSync(path.join(__dirname,"ZGODA.json"),"utf8")).pobieranie_krypto!==true)throw Error("Pobieranie zablokowane: brak zgody właściciela w badania/ZGODA.json");console.log(await pobierz(kat,{siec:fetch,pisz:console.log}))}else if(co==="sprawdz")console.log(sprawdz(kat));else if(co==="zloz"){const t=JSON.stringify(zloz(kat));zapisz(plik,t);console.log("Zapisano, sha256 "+sha(t))}else throw Error("Nieznane polecenie")})().catch(e=>{console.error("Przerwano. "+e.message);process.exit(1)});
+const Z=zrodlo({parametry,plan,czesc,nazwa:iv=>NAZWA[iv],swieca:w=>({t:w[0],o:+w[1],h:+w[2],l:+w[3],c:+w[4],v:+w[5]}),przerwa:250});
+module.exports={ADRES,plan,adres,sprawdzOdpowiedz,Stop,...Z};
+if(require.main===module)polecenia(Z,"pobieranie_krypto",()=>({}),process.argv.slice(2)).catch(e=>{console.error("Przerwano. "+e.message);process.exit(1)});
