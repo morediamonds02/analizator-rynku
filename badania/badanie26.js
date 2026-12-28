@@ -1,10 +1,20 @@
 "use strict";
-// Całe badanie z pliku: node badanie26.js dane.json raport.md. Plik: {"BTC/USDT":{"15min":[{t,o,h,l,c}],"1h":[…]},…}.
-// Program niczego nie pobiera. Kolejność: kontrola danych → 26 testów → raport. K3 v3 i wariant E1 po 10 000 powtórzeń.
-const fs=require("fs"),R=require("./reguly26"),T=require("./testy26"),{kontrola}=require("./jakosc26"),{raport}=require("./raport26");
-function calosc(W,{B=10000,ziarno=20261228,tytul,naglowek=""}={}){const dane={},jakosc={},kj=[];for(const r of R.RYNKI){const k=kontrola(r,W[r]?.["15min"]||[],W[r]?.["1h"]||[]);jakosc[r]=k.ok;dane[r]=R.siatka(k.swiece);delete k.swiece;kj.push(k)}
-  const w=T.badanie(dane,{metoda:"v3",B,ziarno,jakosc}),e=T.badanie(dane,{metoda:"E2k",B:Math.min(B,999),ziarno,jakosc,K:"potrzeba",k3:"E1"}),pr=v=>(100*v).toFixed(2).replace(".",",")+"%";
+// Całe badanie z gotowych plików danych. Program niczego nie pobiera.
+//   node badanie26.js licz raport.md dane1.json [dane2.json]       → raport.md i raport.metryka.json
+//   node badanie26.js odtworz raport.metryka.json dane1.json […]   → liczy od nowa i porównuje z metryką
+// Plik danych: {"BTC/USDT":{"15min":[{t,o,h,l,c}],"1h":[…]},…}. Prawdziwe dane wymagają zgody w ZGODA.json; sztuczne mają znacznik "_sztuczne".
+const fs=require("fs"),path=require("path"),crypto=require("crypto"),R=require("./reguly26"),T=require("./testy26"),{kontrola}=require("./jakosc26"),{raport}=require("./raport26");
+const sha=t=>crypto.createHash("sha256").update(t).digest("hex"),KOD=["statystyka","przedzialy","p3","randomizacje","reguly26","testy26","jakosc26","raport26","badanie26"];
+function calosc(W,{B=10000,Bv3=Math.min(B,1000),ziarno=20261228,tytul,naglowek=""}={}){const dane={},jakosc={},kj=[];for(const r of R.RYNKI){const k=kontrola(r,W[r]?.["15min"]||[],W[r]?.["1h"]||[]);jakosc[r]=k.ok;dane[r]=R.siatka(k.swiece);delete k.swiece;kj.push(k)}
+  const w=T.badanie(dane,{B,ziarno,jakosc}),v=T.badanie(dane,{metoda:"v3",B:Bv3,ziarno,jakosc}),pr=v=>(100*v).toFixed(2).replace(".",",")+"%";
   const tab=["## Kontrola danych","","| Rynek | Braki | Luki > 2 h | Duplikaty | Błędne | H1 zgodne | Wynik |","|---|---|---|---|---|---|---|",...kj.map(k=>`| ${k.rynek} | ${pr(k.braki)} | ${k.luki} | ${k.duplikaty} | ${k.bledne} | ${k.h1===null?"–":pr(k.h1)} | ${k.ok?"dopuszczony":"**odrzucony**: "+k.uwagi.join("; ")} |`)].join("\n");
-  return{w,e,kj,md:raport(w,{tytul,naglowek:naglowek+"\n\n"+tab,eksp:e})}}
-module.exports={calosc};
-if(require.main===module){const[,,we,wy]=process.argv,o=calosc(JSON.parse(fs.readFileSync(we,"utf8")),{tytul:"Wyniki 26 testów"});fs.writeFileSync(wy,o.md);console.log("Zapisano raport; zaliczone: "+o.w.filter(x=>x.wynik.status==="ZALICZONA").length+" z 26")}
+  return{w,v,kj,B,Bv3,ziarno,md:raport(w,{tytul,naglowek:naglowek+"\n\n"+tab,v3:v})}}
+// Skrót wyników: wszystkie liczby zaokrąglone do 9 cyfr, żeby nie zależał od ostatniego bitu
+const skrot=o=>sha(JSON.stringify([o.w,o.v].map(l=>l.map(x=>[x.test.id,x.wynik.status,x.o,x.k,x.pom,x.syg])),(k,v)=>typeof v==="number"?Number.isFinite(v)?+v.toPrecision(9):String(v):v));
+function wczytaj(pliki){const W={},sumy={};let sztuczne=false;for(const p of pliki){const t=fs.readFileSync(p);sumy[path.basename(p)]=sha(t);const j=JSON.parse(t);for(const r in j){if(r==="_sztuczne"){sztuczne=true;continue}if(!R.RYNKI.includes(r))throw Error("Nieznany rynek w danych: "+r);if(W[r])throw Error("Rynek podany dwa razy: "+r);W[r]=j[r]}}return{W,sumy,sztuczne}}
+const metryka=(o,sumy)=>({wersja:1,dane:sumy,kod:Object.fromEntries(KOD.map(k=>[k,sha(fs.readFileSync(`${__dirname}/${k}.js`))])),node:process.version,B:o.B,Bv3:o.Bv3,ziarno:o.ziarno,wyniki:skrot(o),statusy:Object.fromEntries(o.w.map(x=>[x.test.id,x.wynik.status]))});
+function porownaj(a,b){const r=[];for(const k of["dane","kod"])for(const n of new Set([...Object.keys(a[k]),...Object.keys(b[k])]))if(a[k][n]!==b[k][n])r.push(`${k}: ${n}`);if(a.node!==b.node)r.push(`wersja Node ${a.node} → ${b.node}`);for(const k of["B","Bv3","ziarno"])if(a[k]!==b[k])r.push(k);return{zgodne:a.wyniki===b.wyniki,roznice:r}}
+module.exports={calosc,wczytaj,metryka,porownaj,skrot};
+if(require.main===module){const arg=process.argv.slice(2),pr=arg.find(a=>/^proba=\d+$/.test(a)),[co,plik,...we]=arg.filter(a=>a!==pr);try{if(!["licz","odtworz"].includes(co)||!we.length)throw Error("Użycie: licz raport.md dane.json […] | odtworz raport.metryka.json dane.json […]");const{W,sumy,sztuczne}=wczytaj(we);if(!sztuczne&&JSON.parse(fs.readFileSync(__dirname+"/ZGODA.json","utf8")).wlasciwe_badanie!==true)throw Error("Właściwe badanie zablokowane: brak zgody właściciela w badania/ZGODA.json");
+    if(pr&&!sztuczne)throw Error("Skrócone liczenie działa tylko na sztucznych danych");const st=co==="odtworz"?JSON.parse(fs.readFileSync(plik,"utf8")):{B:pr?+pr.slice(6):10000,ziarno:20261228},o=calosc(W,{B:st.B,Bv3:st.Bv3,ziarno:st.ziarno,tytul:sztuczne?"26 testów na SZTUCZNYCH danych":"Wyniki 26 testów",naglowek:sztuczne?"> **To nie są wyniki rynku.** Ceny są wylosowane.":""}),m=metryka(o,sumy);
+    if(co==="licz"){fs.writeFileSync(plik,o.md);fs.writeFileSync(plik.replace(/\.md$/,"")+".metryka.json",JSON.stringify(m,null,1));console.log("Zapisano raport; zaliczone: "+o.w.filter(x=>x.wynik.status==="ZALICZONA").length+" z 26")}else{const p=porownaj(st,m);console.log((p.zgodne?"WYNIKI IDENTYCZNE":"WYNIKI RÓŻNE")+(p.roznice.length?". Zmienione: "+p.roznice.join(", "):""));if(!p.zgodne)process.exitCode=2}}catch(e){console.error("Przerwano. "+e.message);process.exit(1)}}

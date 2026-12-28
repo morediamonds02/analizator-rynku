@@ -1,0 +1,36 @@
+name: Pobranie danych krypto
+# Dwa zamki: rusza tylko po celowym dodaniu pliku badania/URUCHOM-KRYPTO.txt, a program i tak odmówi,
+# dopóki badania/ZGODA.json nie zawiera zgody właściciela. Bez żadnego sekretu: dane Binance są publiczne.
+on:
+  push:
+    branches: [test/etap-2]
+    paths: ["badania/URUCHOM-KRYPTO.txt"]
+permissions:
+  contents: read
+concurrency: pobranie-krypto
+jobs:
+  dane:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: Części pobrane wcześniej
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: krypto
+          key: krypto-2022-2026-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: krypto-2022-2026-
+      - name: Pobranie albo wznowienie
+        run: node badania/dane-krypto.js pobierz krypto
+      - name: Zachowanie części, także po przerwaniu
+        if: always()
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: krypto
+          key: krypto-2022-2026-${{ github.run_id }}-${{ github.run_attempt }}
+      - run: node badania/dane-krypto.js sprawdz krypto && node badania/dane-krypto.js zloz krypto krypto.json && node badania/raport-jakosci.js jakosc.md krypto.json && cat jakosc.md

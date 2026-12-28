@@ -40,4 +40,4 @@ function P3(gA,gB,ok,d=P3dane(gA,gB,ok)){const w=nowe(),L=[];statystyka(d.rA,d.r
 const tydzien=j=>Math.floor(((START+j*Q)/D+3)/7); // numer tygodnia kalendarzowego od poniedziałku
 const zakres=o=>OKRESY[o].map(t=>(t-START)/Q);
 function sygnaly(test,dane,okres,p3d){const g=dane[test.rynek],z=zakres(okres);return test.hip==="P1"?P1(g,test.rynek,z):test.hip==="P2"?P2(g,test.sesja,z):test.hip==="P4"?P4(g,test.rynek,z):P3(g,dane["BTC/USDT"],z,p3d)}
-module.exports={Q,H,D,START,KONIEC,N,OKRESY,KRYPTO,FOREX,RYNKI,TESTY,fx,lokalnie,siatka,przygotuj,pelne,sygnaly,P3dane,tydzien,zakres,SESJE};
+module.exports={Q,H,D,START,KONIEC,N,OKRESY,KRYPTO,FOREX,RYNKI,TESTY,fx,lokalnie,siatka,przygotuj,pelne,sygnaly,P3,P3dane,tydzien,zakres,SESJE};

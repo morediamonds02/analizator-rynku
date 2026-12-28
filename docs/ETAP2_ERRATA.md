@@ -2,13 +2,14 @@
 
 | Poprawka | Stan (2026-12-28) |
 |---|---|
-| E1 | **niezatwierdzona**, wersja eksperymentalna sprawdzona na sztucznych danych |
-| E2 | **niezatwierdzona**; wersję poniżej zastępuje propozycja E2k z `WALIDACJA_KRYTERIA.md` |
+| E1 | **zatwierdzona**, blok tygodniowy; dokładny zapis: `ZASADY_E1_E2.md` |
+| E2 | **zatwierdzona** nowa wersja (w kodzie E2k): `ZASADY_E1_E2.md`; opis poniżej to pierwsza, zastąpiona propozycja |
 | E3 | **przyjęta**, działa we wszystkich 26 testach |
 | E4 | propozycja, środowiska nie utworzono |
 
-Status testów wyznaczają zasady v3 z E3. E1 i E2k są w raporcie tylko obok, jako eksperymentalne.
- Zasady v3 pozostają niezmienione (suma kontrolna się zgadza). Poprawki powstały przed pobraniem danych i przed jakimkolwiek wynikiem. Każda tylko zaostrza albo naprawia metodę.
+Status testów wyznaczają zasady v3 z E1, E2 i E3. Wersja v3 bez E1 i E2 służy tylko do porównań.
+
+Zasady v3 pozostają niezmienione (suma kontrolna się zgadza). Poprawki powstały przed pobraniem danych i przed jakimkolwiek wynikiem. Każda tylko zaostrza albo naprawia metodę.
 
 ## E1. K3: mieszanie przyszłych reszt zamiast sztucznego BTC
 Zastępuje „K3 krok po kroku” z punktu 4.
