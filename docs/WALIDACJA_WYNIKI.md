@@ -19,7 +19,7 @@ W zamrożonym scenariuszu moneta nadrabiała ruch BTC w jednej świecy. Holm by�
 
 ## Odpowiedzi na pytania o E2
 - **Czy da się osiągnąć 95% przy długich zależnościach?** Tak, do ok. 10 tygodni pamięci i faz po 8 tygodni. Przy fazach 13 tygodni jest 91,7%, przy 26 tygodniach 80,6%. Dwa lata zawierają wtedy tylko kilka niezależnych faz i żadna metoda nie nadrobi brakującej informacji.
-- **Czy 26 bloków po 4 tygodnie wystarcza?** Nie. W typowych warunkach pokrycie jest bliskie 94–95%, ale przy długich zależnościach spada do 72–92%. Problemem jest długość bloku, a nie sama liczba bloków. Dłuższe bloki to z kolei mniejsza liczba, dlatego E2k używa małej liczby długich części i właściwego dla niej rozkładu t.
+- **Czy 26 bloków po 4 tygodnie wystarcza?** Nie. W typowych warunkach pokrycie wynosi 93–95%, ale przy długich zależnościach spada do 72–92%. Problemem jest długość bloku, a nie sama liczba bloków. Dłuższe bloki to z kolei mniejsza liczba, dlatego E2k używa małej liczby długich części i właściwego dla niej rozkładu t.
 - **Czy metoda jest nadmiernie konserwatywna?** Tak. Najszerszy przedział obejmuje prawdę w ok. 99% typowych przypadków i jest szerszy od v3 o 25–67%. Sam przedział z kwartałów ma w typowych warunkach 95,2–96,5%.
 - **Czy wybór jest ustalony z góry?** Tak: najszerszy z trzech zawsze, p zawsze z kwartałów. Pilnuje tego test kodu.
 
