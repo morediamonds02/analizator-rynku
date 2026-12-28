@@ -20,3 +20,4 @@ jobs:
           key: dane-${{ hashFiles('badania/dane.js') }}
       - run: test -f dane.json || node badania/dane.js dane.json
       - run: node --max-old-space-size=6000 badania/etap2.js dane.json
+      - run: node --max-old-space-size=6000 badania/etap2b.js dane.json

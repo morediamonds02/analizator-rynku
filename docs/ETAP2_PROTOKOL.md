@@ -39,3 +39,6 @@ Porównanie z obecnym zakresem opartym na ATR(14) z M15, błąd kwantylowy dla 9
 - Mniej niż 100 sygnałów po którejś stronie: „za mało danych”.
 
 Parametrów nie dobieram po zobaczeniu wyników. Element, który nie zda, nie wpływa na kierunek. Może zostać tylko jako opis rynku, z wyraźnym oznaczeniem.
+
+## Uzupełnienie po pierwszym przebiegu (zapisane przed drugim)
+Pierwszy przebieg przyjął tylko `PORA DNIA`. Próby nie nachodziły na siebie co 4 godziny, więc dla krypto objęły tylko 6 z 24 godzin. Drugi przebieg sprawdza **ten sam element** na wszystkich godzinach: próba co M15, tabela z okresu rozwojowego, ocena na sprawdzającym, warunek bez zmian (poprawa ≥ 2%, z ≥ 2,0, błąd liczony tygodniami). To kontrola wykonania na tym samym okresie, a nie nowy, niezależny dowód. Dodatkowo wymagam poprawy na większości rynków. Jeśli nie zda, element odpada. Hipotez kierunku nie powtarzam.
