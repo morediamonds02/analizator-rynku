@@ -4,7 +4,7 @@ const ROOT=path.join(__dirname,".."),html=fs.readFileSync(FILE,"utf8"),src=[...h
 test("silnik nie zna strony, sieci, pamięci przeglądarki ani zegara",()=>{for(const f of eng)assert.doesNotMatch(fs.readFileSync(path.join(ROOT,f),"utf8"),/document|window|localStorage|fetch\(|Date\.now|\$\(|memKey|\bacc\b/,f)});
 test("silnik działa sam, bez strony",()=>{const c=vm.createContext({Intl});for(const f of eng)vm.runInContext(fs.readFileSync(path.join(ROOT,f),"utf8"),c);
   assert.equal(vm.runInContext('AF.fxOpen(Date.parse("2026-12-26T12:00:00Z"))',c),false);assert.equal(vm.runInContext('typeof AF.forecast+typeof AF.backtest',c),"functionfunction")});
-test("wszystkie pliki z index.html istnieją i mają ten sam numer wersji",()=>{assert.equal(src.length,8);const css=html.match(/css\/app\.css\?v=(\w+)/);assert.equal(new Set([css[1],...src.map(m=>m[2])]).size,1);for(const m of src)assert.ok(fs.existsSync(path.join(ROOT,m[1])))});
+test("wszystkie pliki z index.html istnieją i mają ten sam numer wersji",()=>{assert.equal(src.length,10);const css=html.match(/css\/app\.css\?v=(\w+)/);assert.equal(new Set([css[1],...src.map(m=>m[2])]).size,1);for(const m of src)assert.ok(fs.existsSync(path.join(ROOT,m[1])))});
 test("strona nie dopuszcza skryptów wbudowanych ani z obcych adresów",()=>{assert.match(html,/script-src 'self';/);assert.doesNotMatch(html,/<script>|<script src="http|\son\w+=/)});
 test("wskaźniki, punkty, sprawdzian i prognoza identyczne z wersją v1",()=>{const {pnl,...v1}=JSON.parse(fs.readFileSync(path.join(__dirname,"golden-v1.json"),"utf8"));assert.deepEqual(golden(),v1)});
 test("w programie nie ma już konta, pozycji, lotów, dźwigni ani zleceń",()=>{const code=src.map(m=>fs.readFileSync(path.join(ROOT,m[1]),"utf8")).join("\n");
