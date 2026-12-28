@@ -1,0 +1,58 @@
+name: Drugie pobranie krypto i porównanie
+# Te same zamki co przy pierwszym pobraniu. Pierwsze archiwum jest tylko odczytywane i sprawdzane sumą SHA-256.
+on:
+  push:
+    branches: [test/etap-2]
+    paths: ["badania/URUCHOM-KRYPTO-2.txt"]
+permissions:
+  contents: read
+  actions: read
+concurrency: pobranie-krypto
+jobs:
+  dane:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: Czy jest zgoda właściciela
+        run: node badania/zgoda.js pobieranie_krypto
+      - name: Pierwsze archiwum, tylko odczyt i suma kontrolna
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 52375469071 -R "$GITHUB_REPOSITORY" -n krypto-surowe -D archiwum1
+          echo "0eb56dfa14c424096b15805727f533b8845eda4c3b477076948d7b8bb7cfe966  archiwum1/krypto-surowe.tar.gz" | sha256sum -c
+          mkdir pierwsze && tar -xzf archiwum1/krypto-surowe.tar.gz -C pierwsze
+          echo "1e221fb2ea28bc799db4adb8dbd4b16c7c909099596736c0fc54cfca88cfdb03  pierwsze/krypto/manifest.json" | sha256sum -c
+          node badania/dane-krypto.js sprawdz pierwsze/krypto
+          chmod -R a-w pierwsze archiwum1
+      - name: Drugie pobranie, od zera
+        run: node badania/dane-krypto.js pobierz drugie
+      - name: Drugie archiwum z sumą kontrolną
+        if: always()
+        run: tar -czf krypto-surowe-2.tar.gz drugie && sha256sum krypto-surowe-2.tar.gz drugie/manifest.json
+      - name: Kopia drugiego archiwum (90 dni)
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: krypto-surowe-2
+          path: krypto-surowe-2.tar.gz
+          retention-days: 90
+          compression-level: 0
+      - name: Złożone pliki obu pobrań
+        run: |
+          node badania/dane-krypto.js sprawdz drugie
+          node badania/dane-krypto.js zloz pierwsze/krypto pierwsze.json
+          node badania/dane-krypto.js zloz drugie drugie.json
+          sha256sum pierwsze.json drugie.json
+      - name: Porównanie świeca po świecy
+        run: node badania/porownanie-krypto.js pierwsze/krypto drugie porownanie.md && cat porownanie.md
+      - name: Jakość drugiego pobrania
+        run: node badania/raport-jakosci.js jakosc2.md drugie.json && cat jakosc2.md
+      - name: Pierwsze archiwum nadal bez zmian
+        run: echo "0eb56dfa14c424096b15805727f533b8845eda4c3b477076948d7b8bb7cfe966  archiwum1/krypto-surowe.tar.gz" | sha256sum -c && node badania/dane-krypto.js sprawdz pierwsze/krypto
