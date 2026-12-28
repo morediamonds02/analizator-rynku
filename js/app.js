@@ -107,5 +107,11 @@ $("old").onclick=()=>{try{$("bmsg").textContent=ask(upgrade(checkAccount(JSON.pa
 addEventListener("resize",()=>last&&!$("tabA").hidden&&draw(last.b,last.k));
 addEventListener("storage",e=>{if(e.key==="rynek_demo"){acc=read();account(true)}});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden){poll();if(Date.now()-runAt>3e5)run()}});
+// kurs krypto na ekranie co 5 s, niezależnie od reszty programu
+let ticking=false;
+async function tick(){if(ticking||document.hidden)return;ticking=true;
+  try{if(!isFx($("pair").value)){await cryptoPrices();if(last&&!isFx(last.p)&&px[last.p]){last.price=px[last.p].v;head()}}}catch(e){}
+  ticking=false}
+setInterval(tick,5000);
 levs();tab("A");account(true);run();poll();
 setInterval(poll,5000);setInterval(()=>{if(!document.hidden&&Date.now()-runAt>3e5)both()},15e3);

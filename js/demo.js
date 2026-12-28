@@ -73,7 +73,6 @@ async function poll(){if(polling||document.hidden)return;polling=true;
       persist()}
     const f=acc.pos.filter(o=>isFx(o.p));
     if(f.length&&getKey()&&Date.now()>fxNext&&(fxOpen(Date.now())||f.some(o=>!o.at||fxOpen(o.at-9e5)))){fxNext=Date.now()+12e4;for(const o of f)await catchUp(o)}
-    if(last&&px[last.p]&&!isFx(last.p)){last.price=px[last.p].v;head()}
     const fl=acc.pos.filter(o=>isFx(o.p)),late=Math.max(0,...fl.map(lateMin));
     if(saved)$("dmsg").textContent=fl.length&&!getKey()?"Wklej klucz w Ustawieniach. Bez niego program nie sprawdza stop lossów na Forex.":late>5?"Kursy Forex są spóźnione o "+late+" min. Stop loss sprawdzę, gdy dotrą.":""}
   catch(e){$("dmsg").textContent=e.message+" Wartość konta może być nieaktualna."}
