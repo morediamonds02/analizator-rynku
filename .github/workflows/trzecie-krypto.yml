@@ -1,0 +1,76 @@
+name: Trzecia kontrola krypto
+# Rusza dopiero po dodaniu pliku badania/URUCHOM-KRYPTO-3.txt i przy otwartym zamku krypto. Dwa wcześniejsze archiwa są tylko odczytywane.
+on:
+  push:
+    branches: [test/etap-2]
+    paths: ["badania/URUCHOM-KRYPTO-3.txt"]
+permissions:
+  contents: read
+  actions: read
+concurrency: pobranie-krypto
+jobs:
+  dane:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: Czy jest zgoda właściciela
+        run: node badania/zgoda.js pobieranie_krypto
+      - name: Dwa wcześniejsze archiwa, tylko odczyt i sumy kontrolne
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 52375469071 -R "$GITHUB_REPOSITORY" -n krypto-surowe -D a1
+          gh run download 52379779192 -R "$GITHUB_REPOSITORY" -n krypto-surowe-2 -D a2
+          echo "0eb56dfa14c424096b15805727f533b8845eda4c3b477076948d7b8bb7cfe966  a1/krypto-surowe.tar.gz" | sha256sum -c
+          echo "6a544cfce6d40bd0c2138debc758612e4c7cb4010493ca972daee55e30f354b7  a2/krypto-surowe-2.tar.gz" | sha256sum -c
+          mkdir p1 p2 && tar -xzf a1/krypto-surowe.tar.gz -C p1 && tar -xzf a2/krypto-surowe-2.tar.gz -C p2
+          chmod -R a-w a1 a2 p1 p2
+      - name: Trzecie pobranie, od zera
+        run: node badania/dane-krypto.js pobierz trzecie
+      - name: Trzecie archiwum z sumą kontrolną
+        if: always()
+        run: tar -czf krypto-surowe-3.tar.gz trzecie && sha256sum krypto-surowe-3.tar.gz trzecie/manifest.json
+      - name: Kopia trzeciego archiwum (90 dni)
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: krypto-surowe-3
+          path: krypto-surowe-3.tar.gz
+          retention-days: 90
+          compression-level: 0
+      - name: Porównanie trzeciego z pierwszym
+        run: node badania/porownanie-krypto.js p1/krypto trzecie por13.md | tee wynik13.txt && cat por13.md
+      - name: Porównanie trzeciego z drugim
+        run: node badania/porownanie-krypto.js p2/drugie trzecie por23.md | tee wynik23.txt && cat por23.md
+      - name: Tylko przy różnicach, powtórny odczyt odróżnia korektę Binance od niestabilnej odpowiedzi
+        run: |
+          if grep -q RÓŻNICE wynik13.txt wynik23.txt; then node badania/dane-krypto.js pobierz potwierdzenie && node badania/porownanie-krypto.js trzecie potwierdzenie por34.md && cat por34.md; else echo "Bez różnic, powtórny odczyt niepotrzebny"; fi
+      - name: Jakość trzeciego pobrania
+        run: node badania/dane-krypto.js zloz trzecie trzecie.json && sha256sum trzecie.json && node badania/raport-jakosci.js jakosc3.md trzecie.json && cat jakosc3.md
+  niezalezna:
+    needs: dane
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Trzy zapisane archiwa, na osobnej maszynie
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 52375469071 -R "$GITHUB_REPOSITORY" -n krypto-surowe -D a1
+          gh run download 52379779192 -R "$GITHUB_REPOSITORY" -n krypto-surowe-2 -D a2
+          echo "0eb56dfa14c424096b15805727f533b8845eda4c3b477076948d7b8bb7cfe966  a1/krypto-surowe.tar.gz" | sha256sum -c
+          echo "6a544cfce6d40bd0c2138debc758612e4c7cb4010493ca972daee55e30f354b7  a2/krypto-surowe-2.tar.gz" | sha256sum -c
+          gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n krypto-surowe-3 -D a3
+          sha256sum a3/krypto-surowe-3.tar.gz && chmod -R a-w a1 a2 a3
+      - name: Weryfikacja w Pythonie przy odciętej sieci
+        run: |
+          for p in "a1/krypto-surowe.tar.gz a2/krypto-surowe-2.tar.gz" "a1/krypto-surowe.tar.gz a3/krypto-surowe-3.tar.gz" "a2/krypto-surowe-2.tar.gz a3/krypto-surowe-3.tar.gz"; do echo "=== $p"; sudo unshare -n python3 tests/weryfikacja_archiwow.py $p || echo "UWAGA: znaleziono różnice, opis powyżej"; done
