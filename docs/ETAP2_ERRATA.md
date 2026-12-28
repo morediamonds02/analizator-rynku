@@ -1,6 +1,14 @@
 # Errata do zasad P1–P4 v3
 
-**Stan: propozycje, czekają na zgodę właściciela.** Zasady v3 pozostają niezmienione (suma kontrolna się zgadza). Poprawki powstały przed pobraniem danych i przed jakimkolwiek wynikiem. Każda tylko zaostrza albo naprawia metodę.
+| Poprawka | Stan (2026-12-28) |
+|---|---|
+| E1 | **niezatwierdzona**, wersja eksperymentalna sprawdzona na sztucznych danych |
+| E2 | **niezatwierdzona**; wersję poniżej zastępuje propozycja E2k z `WALIDACJA_KRYTERIA.md` |
+| E3 | **przyjęta**, działa we wszystkich 26 testach |
+| E4 | propozycja, środowiska nie utworzono |
+
+Status testów wyznaczają zasady v3 z E3. E1 i E2k są w raporcie tylko obok, jako eksperymentalne.
+ Zasady v3 pozostają niezmienione (suma kontrolna się zgadza). Poprawki powstały przed pobraniem danych i przed jakimkolwiek wynikiem. Każda tylko zaostrza albo naprawia metodę.
 
 ## E1. K3: mieszanie przyszłych reszt zamiast sztucznego BTC
 Zastępuje „K3 krok po kroku” z punktu 4.
