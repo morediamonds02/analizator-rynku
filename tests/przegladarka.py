@@ -7,6 +7,7 @@ class Q(http.server.SimpleHTTPRequestHandler):
     def log_message(self,*a): pass
 srv=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Q,directory=ROOT)); threading.Thread(target=srv.serve_forever,daemon=True).start()
 URL=f'http://127.0.0.1:{srv.server_port}/index.html'; KEY='0123456789abcdef'*2
+TDQ=[]
 IV={'1m':60,'15m':900,'1h':3600,'4h':14400,'1d':86400,'1min':60,'15min':900,'1day':86400}; H={"access-control-allow-origin":"*"}
 AMP={'v':.0001}
 def price(s,t):
@@ -22,6 +23,7 @@ def bn(r):
     j=[[a*1000,*map(str,x)] for a,*x in rows(q['symbol'],q['interval'],int(q.get('startTime',0))/1000,int(q['limit']))] if 'klines' in u.path else [{"symbol":s,"price":str(price(s,time.time()))} for s in json.loads(q['symbols'])]
     r.fulfill(json=j,headers=H)
 def td(r):
+    if r.request.method=='GET': TDQ.append((r.request.url,r.request.headers.get('authorization','')))
     q={k:v[0] for k,v in parse_qs(urlparse(r.request.url).query).items()};f=lambda x:D.datetime.fromisoformat(x+'+00:00').timestamp()
     v=[dict(zip(('datetime','open','high','low','close'),(D.datetime.fromtimestamp(a,D.timezone.utc).strftime('%Y-%m-%d %H:%M:%S'),*map(str,x)))) for a,*x in rows(q['symbol'].replace('/',''),q['interval'],f(q['start_date']) if 'start_date' in q else 0,int(q['outputsize']))]
     r.fulfill(json={"values":v,"status":"ok"},headers=H)
@@ -50,7 +52,7 @@ with sync_playwright() as p:
     tab('U'); g.fill('#key',KEY); g.click('#save'); g.wait_for_timeout(300)
     if SHOT: g.screenshot(path=SHOT+'/U.png',full_page=True)
     tab('A'); g.wait_for_timeout(700); ok('Forex działa z kluczem','EUR/USD' in T('price'),T('warn'))
-    ok('klucz nie jest nigdzie zapisany',KEY not in g.evaluate('(async()=>JSON.stringify(localStorage)+JSON.stringify(sessionStorage)+document.cookie+location.href+JSON.stringify(await indexedDB.databases())+JSON.stringify(self.caches?await caches.keys():[])+document.documentElement.outerHTML)()')); ok('klucza nie ma w konsoli',not any(KEY in x for x in logs))
+    ok('klucz nie jest nigdzie zapisany',KEY not in g.evaluate('(async()=>JSON.stringify(localStorage)+JSON.stringify(sessionStorage)+document.cookie+location.href+JSON.stringify(await indexedDB.databases())+JSON.stringify(self.caches?await caches.keys():[])+document.documentElement.outerHTML)()')); ok('klucza nie ma w konsoli',not any(KEY in x for x in logs)); ok('klucz w nagłówku, nie w adresie',len(TDQ)>0 and all(KEY not in u and 'apikey' not in u.lower() for u,_ in TDQ) and any(h=='apikey '+KEY for _,h in TDQ),TDQ[:1] and TDQ[0][0])
     g.click('#scan'); g.wait_for_timeout(1200); ok('skan Forex działa',T('scanT').count('/')>=5,T('scanT'))
     g.select_option('#pair','BTC/USDT'); tab('P'); g.wait_for_timeout(3000); ok('Prognoza działa','Nauka i test na' in T('fnote'),T('fp'))
     if SHOT: g.screenshot(path=SHOT+'/P.png',full_page=True)

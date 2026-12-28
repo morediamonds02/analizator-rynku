@@ -2,7 +2,7 @@ name: Badanie Etapu 2
 on:
   push:
     branches: [test/etap-2]
-    paths: ["badania/**"]
+    paths: ["badania/URUCHOM.txt"] # badanie rusza tylko po celowej zmianie tego pliku
 permissions:
   contents: read
 jobs:

@@ -4,7 +4,7 @@ const {FX,CR,isFx,sym,MS,BI,HOLD,NEED,WARM,half,nf,ema,rsi,atr,calc,parts,score,
 const $=id=>document.getElementById(id);
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{v===null?localStorage.removeItem(k):localStorage.setItem(k,v);return true}catch(e){return false}}};
 let memKey="",last=null,token=0,scanning=false,px={};
-// Klucz tylko w pamięci: localStorage widzą wszystkie strony z tego samego adresu github.io
+// Klucz idzie do Twelve Data w nagłówku, nigdy w adresie. Klucz tylko w pamięci: localStorage widzą wszystkie strony z tego samego adresu github.io
 const getKey=()=>memKey;
 let keyMoved=false;
 function dropOldKey(){const k=store.get("td_key");if(k){memKey=k;keyMoved=true}store.set("td_key",null)}
@@ -13,7 +13,7 @@ const clean=t=>memKey?String(t).split(memKey).join("***"):String(t); // komunika
 let used=[];
 async function td(params){const key=getKey();if(!key)throw Error("Do kursów Forex potrzebny jest darmowy klucz. Dodaj go w zakładce Ustawienia. Krypto działa bez klucza.");
   used=used.filter(t=>Date.now()-t<61e3);if(used.length>=8)throw Error("Limit 8 zapytań Forex na minutę. Odczekaj chwilę.");used.push(Date.now());
-  let j;try{j=await(await fetch("https://api.twelvedata.com/time_series?"+new URLSearchParams({...params,timezone:"UTC",order:"asc",apikey:key}),{cache:"no-store",referrerPolicy:"no-referrer"})).json()}
+  let j;try{j=await(await fetch("https://api.twelvedata.com/time_series?"+new URLSearchParams({...params,timezone:"UTC",order:"asc"}),{headers:{Authorization:"apikey "+key},cache:"no-store",referrerPolicy:"no-referrer"})).json()}
   catch(e){throw Error("Brak połączenia z Twelve Data. Sprawdź internet.")}
   if(j.code===401)throw Error("Twelve Data odrzuciło klucz. Sprawdź go w Ustawieniach.");
   if(j.code===429)throw Error("Wykorzystany limit Twelve Data (8 na minutę, 800 na dobę).");

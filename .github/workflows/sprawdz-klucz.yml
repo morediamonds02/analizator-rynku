@@ -10,13 +10,21 @@ jobs:
   klucz:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - name: Czy sekret istnieje
         env:
           TD_KEY: ${{ secrets.TD_KEY }}
         run: if [ -n "$TD_KEY" ]; then echo "WYNIK sekret TD_KEY jest ustawiony"; else echo "WYNIK sekretu TD_KEY jeszcze nie ma"; fi
-      - name: Nagłówek zamiast adresu (publiczny klucz demo)
+      - name: Program w prawdziwym Chrome, publiczny klucz demo, prawdziwe kursy
         run: |
-          U='https://api.twelvedata.com/time_series?symbol=EUR/USD&interval=1h&outputsize=1'
-          echo "WYNIK z nagłówkiem: $(curl -s -H 'Authorization: apikey demo' "$U" | head -c 160 | tr '\n' ' ')"
-          echo "WYNIK bez klucza: $(curl -s "$U" | head -c 160 | tr '\n' ' ')"
-          echo "WYNIK zgoda dla przeglądarki:"; curl -s -o /dev/null -D - -X OPTIONS -H 'Origin: https://morediamonds02.github.io' -H 'Access-Control-Request-Method: GET' -H 'Access-Control-Request-Headers: authorization' "$U" | grep -iE '^HTTP|access-control' | sed 's/^/WYNIK   /'
+          mkdir /tmp/t && cd /tmp/t && npm init -y >/dev/null && npm i playwright-core@1 >/dev/null 2>&1
+          (cd "$GITHUB_WORKSPACE" && python3 -m http.server 8080 >/dev/null 2>&1 &) ; sleep 2
+          cat > t.js <<'J'
+          const {chromium}=require("playwright-core");(async()=>{const b=await chromium.launch({channel:"chrome"}),g=await b.newPage({viewport:{width:390,height:844}}),q=[],e=[];
+          g.on("request",r=>q.push([r.method(),r.url(),r.headers().authorization||""]));g.on("pageerror",x=>e.push(String(x)));
+          await g.goto("http://localhost:8080/index.html");await g.waitForTimeout(4000);console.log("WYNIK krypto na żywo:",await g.innerText("#price")||await g.innerText("#warn"));
+          await g.click("[data-tab=U]");await g.fill("#key","demo");await g.click("#save");await g.click("[data-tab=A]");await g.selectOption("#pair","EUR/USD");await g.waitForTimeout(6000);
+          console.log("WYNIK EUR/USD na żywo:",await g.innerText("#price")||await g.innerText("#warn"));const t=q.filter(x=>x[1].includes("twelvedata")&&x[0]==="GET");
+          console.log("WYNIK zapytań do Twelve Data:",t.length,"z kluczem w adresie:",t.filter(x=>/apikey|demo/i.test(x[1])).length,"z kluczem w nagłówku:",t.filter(x=>x[2]==="apikey demo").length,"nagłówek wysłany gdzie indziej:",q.filter(x=>x[2]&&!x[1].startsWith("https://api.twelvedata.com/")).length,"błędy:",e.length);await b.close()})().catch(x=>{console.log("WYNIK błąd "+x.message.split("\n")[0]);process.exit(1)});
+          J
+          node t.js
