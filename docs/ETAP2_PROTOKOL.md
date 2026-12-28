@@ -42,3 +42,13 @@ Parametrów nie dobieram po zobaczeniu wyników. Element, który nie zda, nie wp
 
 ## Uzupełnienie po pierwszym przebiegu (zapisane przed drugim)
 Pierwszy przebieg przyjął tylko `PORA DNIA`. Próby nie nachodziły na siebie co 4 godziny, więc dla krypto objęły tylko 6 z 24 godzin. Drugi przebieg sprawdza **ten sam element** na wszystkich godzinach: próba co M15, tabela z okresu rozwojowego, ocena na sprawdzającym, warunek bez zmian (poprawa ≥ 2%, z ≥ 2,0, błąd liczony tygodniami). To kontrola wykonania na tym samym okresie, a nie nowy, niezależny dowód. Dodatkowo wymagam poprawy na większości rynków. Jeśli nie zda, element odpada. Hipotez kierunku nie powtarzam.
+
+## Diagnoza zakresu EUR/USD i wyniki osobno dla rynków (zapisane przed trzecim przebiegiem)
+To opis, a nie wybór parametrów. Niczego nie zmieniam w silniku na podstawie okresu sprawdzającego. Możliwe przyczyny 85% zamiast 90%:
+- **A. Przypadek:** czy 90% mieści się w przedziale ufności liczonym tygodniami.
+- **B. Zmiana rynku:** czy ruch 4-godzinny względem ATR był w okresie sprawdzającym większy. Rozkład na część „ruch względem zmienności z cen zamknięcia” i „zmienność z cen zamknięcia względem ATR”.
+- **C. Dane:** czy świece dostawcy zmieniły się (węższy zakres high–low, świece bez ruchu, dokładność ceny).
+- **D. Czas letni:** czy pora dnia w UTC rozjeżdża się z sesjami.
+- **E. Tabela godzin:** czy to ona pogarsza trafność względem samego ATR.
+- **F. Pojedyncze tygodnie:** czy pudła skupiają się w kilku tygodniach.
+Kontrola: te same liczby dla pozostałych rynków.
