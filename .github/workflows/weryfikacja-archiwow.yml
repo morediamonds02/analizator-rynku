@@ -1,0 +1,26 @@
+name: Niezależna weryfikacja archiwów krypto
+# Nie łączy się z Binance: czyta dwa archiwa z GitHuba, a sam program działa z odciętą siecią. Nie używa kodu z badania/.
+on:
+  push:
+    branches: [test/etap-2]
+    paths: ["badania/URUCHOM-WERYFIKACJE.txt"]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  weryfikacja:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Oba archiwa, tylko odczyt
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 52375469071 -R "$GITHUB_REPOSITORY" -n krypto-surowe -D a1
+          gh run download 52379779192 -R "$GITHUB_REPOSITORY" -n krypto-surowe-2 -D a2
+          chmod -R a-w a1 a2
+      - name: Weryfikacja przy odciętej sieci
+        run: sudo unshare -n python3 tests/weryfikacja_archiwow.py a1/krypto-surowe.tar.gz a2/krypto-surowe-2.tar.gz 0eb56dfa14c424096b15805727f533b8845eda4c3b477076948d7b8bb7cfe966 6a544cfce6d40bd0c2138debc758612e4c7cb4010493ca972daee55e30f354b7
