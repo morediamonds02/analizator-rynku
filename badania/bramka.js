@@ -1,0 +1,36 @@
+"use strict";
+// Bramka danych z zatwierdzonymi zmianami H, S, F1, F2 i F3 (docs/ZASADY_DANYCH.md). Pozostałe warunki jak w punkcie 11 zasad v3 (jakosc26.js, zachowany do porównań).
+// Nie zmienia wejścia: zwraca kopie świec po filtracji i osobno każdą usuniętą świecę z powodem.
+const R=require("./reguly26"),{Q,H,START,KONIEC,N}=R;
+const PROGI={braki:.02,bledne:.0001,h1Forex:.99,pipsForex:.2,h1Krypto:.999,brzeg:16,otwarcie:.5,sezon:.5,maksOtwarcie:4,tygodni:20,przerwa:.8,przerwaH:12};
+const POWODY=["poza okresem lub siatką","rynek zamknięty","błędna świeca","duplikat identyczny","duplikat sprzeczny"];
+const otw={};function otwarte(){if(otw.a)return otw.a;const a=new Uint8Array(N);for(let i=0;i<N;i++){const l=R.lokalnie("America/New_York",START+i*Q);a[i]=!(l.dzien===6||l.dzien===5&&l.godz>=17||l.dzien===0&&l.godz<17)}return otw.a=a}
+// F1: filtracja jednego interwału. Kolejność powodów jest stała, więc każda świeca ma dokładnie jeden powód.
+function filtruj(rynek,sw,ms){const f=R.fx(rynek),ot=f&&otwarte(),m=new Map(),usuniete=[],powody=Object.fromEntries(POWODY.map(p=>[p,0]));const usun=(s,p)=>{powody[p]++;usuniete.push({powod:p,swieca:s})};
+  for(const s of sw){if(s&&s.t>=KONIEC)throw Error("Dane od 2026-07-01 są zamknięte");if(!s||!Number.isInteger(s.t)||s.t<START||(s.t-START)%ms){usun(s,POWODY[0]);continue}if(f&&!ot[(s.t-START)/Q]){usun(s,POWODY[1]);continue}
+    if(![s.o,s.h,s.l,s.c].every(v=>typeof v==="number"&&v>0&&Number.isFinite(v))||s.h<Math.max(s.o,s.c)-1e-12||s.l>Math.min(s.o,s.c)+1e-12){usun(s,POWODY[2]);continue}
+    const q=m.get(s.t);if(q){usun(s,q.o===s.o&&q.h===s.h&&q.l===s.l&&q.c===s.c?POWODY[3]:POWODY[4]);continue}m.set(s.t,{...s})}
+  return{swiece:[...m.values()].sort((a,b)=>a.t-b.t),usuniete,powody,przed:sw.length,m}}
+// F2: braki. Ciąg do 4 godzin dotykający otwarcia albo zamknięcia tygodnia Forex opisujemy osobno i nie liczymy ani do braków, ani do podstawy.
+function braki(rynek,m){const f=R.fx(rynek),ot=f&&otwarte();let pow=0,jest=0,n=0,od=0;const luki=[],brzeg=[];const zam=k=>{if(!n)return;const przy=f&&(od>0&&!ot[od-1]||k<N&&!ot[k]);if(przy&&n<=PROGI.brzeg){brzeg.push([START+od*Q,n]);pow-=n}else luki.push([START+od*Q,n]);n=0};
+  for(let i=0;i<N;i++){if(f&&!ot[i]){zam(i);continue}pow++;if(m.has(START+i*Q)){jest++;zam(i)}else if(!n++)od=i}zam(N);return{udzial:pow?1-jest/pow:1,brakuje:pow-jest,podstawa:pow,luki,brzeg}}
+// H: krypto porównuje otwarcie i zamknięcie, a maksimum i minimum tylko opisuje. Forex bez zmian: cztery ceny do 0,2 pipsa.
+function h1(rynek,m,godz){const f=R.fx(rynek),tol=PROGI.pipsForex*(rynek==="USD/JPY"?.01:1e-4)+1e-9;let por=0,rozneOC=0,rozneHL=0,rozne=0;for(const s of godz){const c=[0,1,2,3].map(k=>m.get(s.t+k*Q));if(c.some(v=>!v))continue;por++;const t=f?tol:1e-9*s.c,oc=Math.max(Math.abs(c[0].o-s.o),Math.abs(c[3].c-s.c))>t,hl=Math.max(Math.abs(Math.max(...c.map(v=>v.h))-s.h),Math.abs(Math.min(...c.map(v=>v.l))-s.l))>t;rozneOC+=oc;rozneHL+=hl;rozne+=oc||hl}
+  const licz=f?rozne:rozneOC,prog=f?PROGI.h1Forex:PROGI.h1Krypto;return{porownane:por,rozneOC,rozneHL,rozne:licz,zgodne:por?(por-licz)/por:null,ok:por>0&&por-licz>=prog*por-1e-9,prog}}
+// F3: godzina zamknięcia i otwarcia tygodnia w czasie Nowego Jorku, z danych PRZED filtracją. Odchylenie w godzinach od 17:00.
+const med=a=>{const b=[...a].sort((x,y)=>x-y);return b[b.length>>1]};
+function tydzien(sw){const cz=[...new Set(sw.filter(s=>s&&Number.isInteger(s.t)&&s.t>=START&&s.t<KONIEC&&!((s.t-START)%Q)).map(s=>s.t))].sort((a,b)=>a-b),lok=t=>{const l=R.lokalnie("America/New_York",t);return l.doba*24+l.godz},w={lato:[],zima:[]};let k=0,tyg=0,zPrzerwa=0;
+  for(let sob=START+7*R.D;sob+3*R.D<KONIEC;sob+=7*R.D){const d=R.lokalnie("America/New_York",sob+12*H).doba;while(k<cz.length&&lok(cz[k])<d*24-12)k++;let maks=0,z=null,o=null;for(let i=k;i+1<cz.length&&lok(cz[i+1])<=(d+2)*24+12;i++){const g=cz[i+1]-cz[i];if(g>maks){maks=g;z=cz[i]+Q;o=cz[i+1]}}if(o===null)continue;tyg++;if(maks<PROGI.przerwaH*H)continue;zPrzerwa++;const lo=R.lokalnie("America/New_York",o),przes=(lo.doba*R.D+lo.godz*H-o)/H;w[przes===-4?"lato":"zima"].push([lok(z)-(d*24-7),lok(o)-((d+1)*24+17)])}
+  const s=x=>x.length?{tygodni:x.length,zamkniecie:med(x.map(v=>v[0])),otwarcie:med(x.map(v=>v[1]))}:{tygodni:0},L=s(w.lato),Z=s(w.zima),uw=[],g=v=>(v>0?"+":"")+v.toFixed(2)+" h";
+  if(!tyg||zPrzerwa<PROGI.przerwa*tyg||L.tygodni<PROGI.tygodni||Z.tygodni<PROGI.tygodni)uw.push("nie da się ustalić godziny otwarcia tygodnia");else{for(const[n,x]of[["latem",L],["zimą",Z]]){if(x.otwarcie<=-PROGI.otwarcie)uw.push(`tydzień otwiera się ${n} przed 17:00 Nowego Jorku (${g(x.otwarcie)})`);else if(x.otwarcie>PROGI.maksOtwarcie)uw.push(`tydzień otwiera się ${n} za późno (${g(x.otwarcie)})`);else if(x.otwarcie>=PROGI.otwarcie&&Math.abs(x.otwarcie-x.zamkniecie)<.25)uw.push(`cały tydzień jest ${n} przesunięty (${g(x.otwarcie)})`)}if(Math.abs(L.otwarcie-Z.otwarcie)>=PROGI.sezon)uw.push(`tydzień otwiera się o innej godzinie latem (${g(L.otwarcie)}) i zimą (${g(Z.otwarcie)})`)}
+  return{lato:L,zima:Z,uwagi:uw,ok:!uw.length}}
+function bramka(rynek,sw=[],godz=[]){const f=R.fx(rynek),a=filtruj(rynek,sw,Q),b=filtruj(rynek,godz,H),br=braki(rynek,a.m),h=h1(rynek,a.m,b.swiece),ty=f?tydzien(sw):null,uw=[],p=a.powody,pr=v=>(100*v).toFixed(2).replace(".",",")+"%";
+  if(br.udzial>=PROGI.braki)uw.push(`brakuje ${pr(br.udzial)} świec`);if(p["duplikat sprzeczny"])uw.push(p["duplikat sprzeczny"]+" sprzecznych duplikatów");if(p["błędna świeca"]>PROGI.bledne*sw.length)uw.push(p["błędna świeca"]+" błędnych świec");if(p["poza okresem lub siatką"])uw.push(p["poza okresem lub siatką"]+" świec poza okresem lub siatką");
+  if(!h.porownane)uw.push("brak świec H1 do porównania");else if(!h.ok)uw.push(`H1: ${h.rozne} z ${h.porownane} godzin ma inne ${f?"ceny":"otwarcie lub zamknięcie"} niż M15`);if(ty)uw.push(...ty.uwagi);
+  const luki=br.luki.filter(l=>l[1]>8);
+  return{rynek,ok:!uw.length,uwagi:uw,braki:br.udzial,podstawa:br.podstawa,brakuje:br.brakuje,listaLuk:br.luki,brzeg:br.brzeg,luki:luki.length,najdluzszaLukaH:luki.length?Math.max(...luki.map(l=>l[1]))/4:0,duplikaty:p["duplikat identyczny"]+p["duplikat sprzeczny"],sprzeczne:p["duplikat sprzeczny"],bledne:p["błędna świeca"],zamkniety:p["rynek zamknięty"],h1:h,tydzien:ty,
+    swiece:a.swiece,swieceH1:b.swiece,usuniete:{"15min":a.usuniete,"1h":b.usuniete},liczby:{"15min":{przed:a.przed,po:a.swiece.length,powody:a.powody},"1h":{przed:b.przed,po:b.swiece.length,powody:b.powody}}}}
+// Bilans: każda świeca surowa jest dokładnie raz albo po filtracji, albo wśród usuniętych
+function bilans(surowe,po,usuniete){const k=s=>JSON.stringify(s),m=new Map();for(const s of surowe)m.set(k(s),(m.get(k(s))||0)+1);for(const s of[...po,...usuniete.map(u=>u.swieca)]){const n=m.get(k(s));if(!n)return false;n===1?m.delete(k(s)):m.set(k(s),n-1)}return m.size===0}
+function tabelaFiltracji(l){return["| Rynek | Interwał | Przed | Po | Usunięte | "+POWODY.map(p=>p[0].toUpperCase()+p.slice(1)).join(" | ")+" |","|---|---|---|---|---|"+"---|".repeat(POWODY.length),...l.flatMap(k=>["15min","1h"].map(iv=>{const q=k.liczby[iv];return`| ${k.rynek} | ${iv==="1h"?"H1":"M15"} | ${q.przed} | ${q.po} | ${q.przed-q.po} | ${POWODY.map(p=>q.powody[p]||"–").join(" | ")} |`}))]}
+module.exports={bramka,filtruj,braki,h1,tydzien,bilans,tabelaFiltracji,PROGI,POWODY};

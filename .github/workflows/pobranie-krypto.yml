@@ -36,3 +36,5 @@ jobs:
           path: krypto
           key: krypto-2022-2026-${{ github.run_id }}-${{ github.run_attempt }}
       - run: node badania/dane-krypto.js sprawdz krypto && node badania/dane-krypto.js zloz krypto krypto.json && node badania/raport-jakosci.js jakosc.md krypto.json && cat jakosc.md
+      - name: Filtracja w osobnym katalogu, surowe części bez zmian
+        run: node badania/filtruj.js wynik krypto.json && cat wynik/RAPORT_FILTRACJI.md

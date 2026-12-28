@@ -5,6 +5,7 @@
 | E1 | **zatwierdzona**, blok tygodniowy; dokładny zapis: `ZASADY_E1_E2.md` |
 | E2 | **zatwierdzona** nowa wersja (w kodzie E2k): `ZASADY_E1_E2.md`; opis poniżej to pierwsza, zastąpiona propozycja |
 | E3 | **przyjęta**, działa we wszystkich 26 testach |
+| H, S, F1, F2, F3 | **zatwierdzone** zmiany kontroli danych (punkt 11), wdrożone; dokładny zapis: `ZASADY_DANYCH.md` |
 | E4 | propozycja, środowiska nie utworzono |
 
 Status testów wyznaczają zasady v3 z E1, E2 i E3. Wersja v3 bez E1 i E2 służy tylko do porównań.

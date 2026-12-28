@@ -4,16 +4,39 @@
 
 ## Kontrola danych
 
-| Rynek | Braki | Luki > 2 h | Duplikaty | Błędne | H1 zgodne | Wynik |
-|---|---|---|---|---|---|---|
-| BTC/USDT | 0,00% | 0 | 0 | 0 | 100,00% | dopuszczony |
-| ETH/USDT | 0,03% | 0 | 0 | 0 | 100,00% | dopuszczony |
-| SOL/USDT | 0,01% | 0 | 0 | 0 | 100,00% | dopuszczony |
-| BNB/USDT | 0,03% | 0 | 0 | 0 | 100,00% | dopuszczony |
-| XRP/USDT | 0,02% | 0 | 0 | 0 | 100,00% | dopuszczony |
-| EUR/USD | 0,01% | 0 | 0 | 0 | 100,00% | dopuszczony |
-| GBP/USD | 0,01% | 0 | 0 | 0 | 100,00% | dopuszczony |
-| USD/JPY | 0,00% | 0 | 0 | 0 | 100,00% | dopuszczony |
+| Rynek | Braki | Osobno: przy weekendzie | Luki > 2 h | Duplikaty | Błędne | H1 zgodne (próg) | Wynik |
+|---|---|---|---|---|---|---|---|
+| BTC/USDT | 0,00% | – | 0 | 0 | 0 | 100,00% (99,90%) | dopuszczony |
+| ETH/USDT | 0,03% | – | 0 | 0 | 0 | 100,00% (99,90%) | dopuszczony |
+| SOL/USDT | 0,01% | – | 0 | 0 | 0 | 100,00% (99,90%) | dopuszczony |
+| BNB/USDT | 0,03% | – | 0 | 0 | 0 | 100,00% (99,90%) | dopuszczony |
+| XRP/USDT | 0,02% | – | 0 | 0 | 0 | 100,00% (99,90%) | dopuszczony |
+| EUR/USD | 0,01% | 0 | 0 | 0 | 0 | 100,00% (99,00%) | dopuszczony |
+| GBP/USD | 0,01% | 0 | 0 | 0 | 0 | 100,00% (99,00%) | dopuszczony |
+| USD/JPY | 0,00% | 0 | 0 | 0 | 0 | 100,00% (99,00%) | dopuszczony |
+
+**Synchronizacja rynków:** zgodna.
+
+### Świece przed i po filtracji
+
+| Rynek | Interwał | Przed | Po | Usunięte | Poza okresem lub siatką | Rynek zamknięty | Błędna świeca | Duplikat identyczny | Duplikat sprzeczny |
+|---|---|---|---|---|---|---|---|---|---|
+| BTC/USDT | M15 | 157626 | 157626 | 0 | – | – | – | – | – |
+| BTC/USDT | H1 | 39405 | 39405 | 0 | – | – | – | – | – |
+| ETH/USDT | M15 | 157591 | 157591 | 0 | – | – | – | – | – |
+| ETH/USDT | H1 | 39393 | 39393 | 0 | – | – | – | – | – |
+| SOL/USDT | M15 | 157617 | 157617 | 0 | – | – | – | – | – |
+| SOL/USDT | H1 | 39403 | 39403 | 0 | – | – | – | – | – |
+| BNB/USDT | M15 | 157581 | 157581 | 0 | – | – | – | – | – |
+| BNB/USDT | H1 | 39388 | 39388 | 0 | – | – | – | – | – |
+| XRP/USDT | M15 | 157596 | 157596 | 0 | – | – | – | – | – |
+| XRP/USDT | H1 | 39397 | 39397 | 0 | – | – | – | – | – |
+| EUR/USD | M15 | 112516 | 112516 | 0 | – | – | – | – | – |
+| EUR/USD | H1 | 28127 | 28127 | 0 | – | – | – | – | – |
+| GBP/USD | M15 | 112512 | 112512 | 0 | – | – | – | – | – |
+| GBP/USD | H1 | 28126 | 28126 | 0 | – | – | – | – | – |
+| USD/JPY | M15 | 112519 | 112519 | 0 | – | – | – | – | – |
+| USD/JPY | H1 | 28129 | 28129 | 0 | – | – | – | – | – |
 
 ## Tabela zbiorcza
 
