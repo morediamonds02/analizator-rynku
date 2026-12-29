@@ -43,6 +43,8 @@ function sprawdzSzczegoly(testy,v3,losowan){const zle=(t,m)=>{throw Error(`${t}:
         if(n===1)z(nie,g+" granice");
         if(v3)z(nie?s.se===Infinity:L(s.se)&&s.se>0,g+".se");else{const k=s.kw,kn=Array.isArray(k)&&k.length===2&&k[0]===-Infinity&&k[1]===Infinity;z(n===1?kn:kl||nie&&kn,g+".kw")}}}
     const n=Object.fromEntries(OKR.map(o=>[o,x.okresy[o].n]));z(n.AB===n.A+n.B&&n.R===n.S+n.AB,"suma sygnałów okresów");z(brak?n.R===0:malo?n.S<T.MIN_S||n.R<T.MIN_RAZEM:n.S>=T.MIN_S&&n.R>=T.MIN_RAZEM,"liczba sygnałów a status");if(dec)z(jest(x.p,x.okresy.S.netto.p),"p różne od S.netto.p");
+    // Zamrożony wzór: V3: warunki.holm = holm.zdany. Metoda standardowa: dodatkowo dolna granica przedziału w S musi być powyżej zera. Statusy bez odpowiedzi sprawdzono wyżej.
+    if(dec)z(w.holm===(x.holm.zdany&&(v3||x.okresy.S.netto.dol>0)),"warunki.holm sprzeczne z holm.zdany");
     if(P3&&brak)z(x.kontrole===null,"kontrole");else if(P3){const k=x.kontrole,K="K3"+(v3?"":"e");pol(k,["S","A","B","zdane"],"kontrole");z(TN(k.zdane)&&(!dec||k.zdane===w.K),"kontrole.zdane");for(const o of["S","A","B"]){const g=`kontrole.${o}.`,{K1,K2,[K]:K3}=ob(k[o])?k[o]:{};pol(k[o],["K1","K2",K],g+"*");pol(K1,["n","sr","p"],g+"K1");pol(K2,["n","b1","b2","se","p"],g+"K2");pol(K3,v3?["p","T","srT","puste","srN"]:["p","T","srT"],g+K);
         z(K1.n===n[o],g+"K1.n");z(n[o]<2?Number.isNaN(K1.sr):L(K1.sr),g+"K1.sr");z(n[o]<2?K1.p===1:PR(K1.p)||Number.isNaN(K1.p),g+"K1.p");
         z(C(K2.n),g+"K2.n");for(const b of["b1","b2"])z(K2.n?liczba(K2[b]):Number.isNaN(K2[b]),g+"K2."+b);z(K2.n?liczba(K2.se)&&!(K2.se<0):jest(K2.se,-0),g+"K2.se");z(Number.isNaN(K2.p)||K2.n>0&&PR(K2.p),g+"K2.p");
