@@ -10,7 +10,18 @@
 `Produkcja.js` usunięto. Poprzednia wersja miała lukę: rdzeń wywołany wprost z `testy26: true` dawał wejścia (5 w próbie). Teraz odmawia.
 
 ## Hard Veto
-Sprawdza każdy z 26 testów. Powodem blokady jest: brak wyniku, wynik podwójny, uszkodzony lub niekompletny, BRAK DANYCH, NIEWYSTARCZAJĄCE DANE, nieznany status, status sprzeczny z warunkami albo z korektą Holma, pochodzenie inne niż właściwe badanie. Blokuje także wejście oparte na teście niezaliczonym lub bez wskazanego testu.
+Decyzja właściciela z 29.12.2026: niepowodzenie globalne blokuje wszystko, niepowodzenie testu pary blokuje tylko tę parę, a żaden rynek nie omija kontroli globalnej.
+
+**Wszystkie 26 zatwierdzonych testów dotyczy pojedynczych rynków.** Testu globalnego wśród nich nie ma i żadnego nie dopisano. Globalna jest kontrola całego zestawu.
+
+| Poziom | Co blokuje |
+|---|---|
+| Globalny: wszystkie rynki | brak któregoś z 26 wyników, wynik podwójny, uszkodzony, niekompletny lub sprzeczny, nieznany status, złe pochodzenie, naruszona korekta Holma (obejmuje wszystkie 26 naraz) |
+| Rynkowy: tylko ten rynek | NIEZALICZONA, STRATA POTWIERDZONA, BRAK DANYCH lub NIEWYSTARCZAJĄCE DANE w którymkolwiek teście tego rynku |
+
+Testy na rynek: BTC 2, ETH, SOL, BNB i XRP po 3, EUR/USD, GBP/USD i USD/JPY po 4. Wejście musi też wskazać test swojego rynku.
+Skutek ścisłego odczytania: jeden niezaliczony test pary zatrzymuje także inne, zaliczone hipotezy na tej parze.
+
 Nawet komplet zaliczonych testów niczego nie odblokowuje: potrzebna jest zmiana pliku za osobną zgodą właściciela.
 
 Granice:
