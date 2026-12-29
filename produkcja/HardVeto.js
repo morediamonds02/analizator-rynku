@@ -5,6 +5,8 @@
    1. globalnie: brakujący, uszkodzony lub sprzeczny wynik blokuje wszystkie rynki;
    2. rynek: BRAK DANYCH lub NIEWYSTARCZAJĄCE DANE w dowolnym jego teście blokuje cały ten rynek;
    3. hipoteza: test NIEZALICZONY lub STRATA POTWIERDZONA blokuje tylko wejścia oparte na tym teście.
+   CZEGO TEN PLIK NIE SPRAWDZA: skąd naprawdę pochodzą wyniki, jaka wersja badania je policzyła i czy użyto zamrożonych zasad.
+   Pole „pochodzenie” to tylko etykieta wpisana w tekst: odrzuca pomyłkę, np. SZTUCZNE, ale każdy może ją wpisać.
    Nawet komplet zaliczonych testów niczego nie odblokuje: do tego trzeba zmienić ten plik, za osobną zgodą właściciela. */
 const HARD_VETO = (function () {
   "use strict";
@@ -32,7 +34,7 @@ const HARD_VETO = (function () {
     let d; try { d = JSON.parse(tekst) } catch (e) { return ["wyniki są uszkodzone"] }
     if (JSON.stringify(d) !== tekst) return ["zapis wyników jest niejednoznaczny"]; // np. to samo pole podane dwa razy
     if (!pola(d, ["pochodzenie", "wyniki"]) || !Array.isArray(d.wyniki)) return ["wyniki mają nieznany układ"];
-    const l = []; if (d.pochodzenie !== "BADANIE") l.push("wyniki nie pochodzą z właściwego badania");
+    const l = []; if (d.pochodzenie !== "BADANIE") l.push("brak etykiety pochodzenia BADANIE");
     if (TESTY.length !== ILE || d.wyniki.length !== ILE) l.push("liczba testów inna niż " + ILE);
     d.wyniki.forEach(function (w) { if (!w || TESTY.indexOf(w.id) < 0) l.push("nieznany test") });
     TESTY.forEach(function (id) {
@@ -44,7 +46,8 @@ const HARD_VETO = (function () {
       if (!brak && !malo && ROZSTRZYGNIETE.indexOf(w.status) < 0) return zle("nieznany status");
       if (typeof w.p !== "number" || !(w.p >= 0 && w.p <= 1)) return zle("błędna wartość p");
       if ((brak || malo) && w.p !== 1) return zle("test bez odpowiedzi musi mieć p równe 1");
-      if (brak ? w.dolS !== null : typeof w.dolS !== "number" && !(malo && w.dolS === null)) return zle("błędna dolna granica przedziału");
+      // Test bez odpowiedzi: dokładnie null. Test rozstrzygnięty: liczba skończona, więc NaN, Infinity i -Infinity odpadają
+      if (brak || malo ? w.dolS !== null : typeof w.dolS !== "number" || !Number.isFinite(w.dolS)) return zle("błędna dolna granica przedziału");
       if (!pola(w.warunki, nazwy)) return zle("warunki niekompletne");
       // null oznacza „nie liczono” i jest dozwolone tylko tam, gdzie badanie rzeczywiście nie liczy warunku
       if (nazwy.some(function (n) { const nieLiczono = brak && n !== "holm" || malo && n === "K"; return nieLiczono ? w.warunki[n] !== null : typeof w.warunki[n] !== "boolean" })) return zle("błędna wartość warunku");
@@ -59,7 +62,7 @@ const HARD_VETO = (function () {
     const k = d.wyniki.slice().sort(function (a, b) { return a.p - b.p }); let stop = false;
     k.forEach(function (w, i) {
       if (!(w.p < .05 / (ILE - i))) stop = true;
-      const powinno = !stop && w.dolS !== null && w.dolS > 0;
+      const powinno = !stop && Number.isFinite(w.dolS) && w.dolS > 0;
       if (w.warunki.holm !== powinno) l.push(w.id + ": warunki.holm = " + w.warunki.holm + ", a z przeliczenia wychodzi " + powinno);
     });
     GLOBALNE.forEach(function (id) { const w = d.wyniki.filter(function (x) { return x.id === id })[0]; if (w.status !== "ZALICZONA") l.push(id + ": test globalny, " + w.status) });
@@ -79,7 +82,8 @@ const HARD_VETO = (function () {
     const r = rynkowe(rynek, tekst); if (r.length) return r;
     if (typeof idTestu !== "string" || RYNKOWE[rynek].indexOf(idTestu) < 0) return ["wejście nie wskazuje testu tego rynku"];
     const w = JSON.parse(tekst).wyniki.filter(function (x) { return x.id === idTestu });
-    return w.length === 1 && w[0].status === "ZALICZONA" ? [] : ["HIPOTEZA " + idTestu + ": " + w[0].status];
+    if (w.length !== 1) return ["HIPOTEZA " + idTestu + ": nie ma dokładnie jednego wyniku"];
+    return w[0].status === "ZALICZONA" ? [] : ["HIPOTEZA " + idTestu + ": " + w[0].status];
   }
 
   // idTestu: na którym teście tego rynku opiera się wejście. Odpowiedź ma zawsze blokada: true, cokolwiek zostanie podane.

@@ -14,19 +14,21 @@ Decyzje właściciela z 29.12.2026, przed uruchomieniem 26 testów. Kontrola idz
 
 | Poziom | Co jest powodem | Co blokuje |
 |---|---|---|
-| 1. Globalny | brak któregoś z 26 wyników, wynik podwójny, uszkodzony, niekompletny lub sprzeczny, nieznany status, złe pochodzenie, `warunki.holm` niezgodne z przeliczeniem | wszystkie rynki |
+| 1. Globalny | brak któregoś z 26 wyników, wynik podwójny, uszkodzony, niekompletny lub sprzeczny, nieznany status, brak etykiety `BADANIE`, `warunki.holm` niezgodne z przeliczeniem | wszystkie rynki |
 | 2. Rynek | BRAK DANYCH lub NIEWYSTARCZAJĄCE DANE w którymkolwiek teście rynku | cały ten rynek |
 | 3. Hipoteza | NIEZALICZONA lub STRATA POTWIERDZONA | tylko wejścia oparte na tym teście |
 
 **Wszystkie 26 zatwierdzonych testów dotyczy pojedynczych rynków.** Testu globalnego wśród nich nie ma i żadnego nie dopisano. Globalna jest kontrola całego zestawu.
 
 Zapis wyniku: `id`, `status`, `p`, `dolS`, `warunki`. Budowa jest sprawdzana przy każdym statusie, także przy braku danych; `null` oznacza „nie liczono” i jest dozwolone tylko tam, gdzie badanie warunku nie liczy.
-Holm: próg liczony od nowa z 26 wartości p i porównywany z `warunki.holm` każdego testu w obie strony. Zamrożone zasady wymagają też, by dolna granica przedziału 95% netto w okresie S była dodatnia, dlatego wynik zawiera pole `dolS`.
+Holm: próg liczony od nowa z 26 wartości p i porównywany z `warunki.holm` każdego testu w obie strony. Zamrożone zasady wymagają też, by dolna granica przedziału 95% netto w okresie S była dodatnia, dlatego wynik zawiera pole `dolS`. Musi to być liczba skończona, a przy teście bez odpowiedzi dokładnie `null`.
 
 Nawet komplet zaliczonych testów niczego nie odblokowuje: potrzebna jest zmiana pliku za osobną zgodą właściciela.
 
 Granice:
-- Pole `pochodzenie` to deklaracja, nie dowód. Przed ewentualnym odblokowaniem wyniki trzeba powiązać z sumą SHA-256 raportu badania.
+- **Pochodzenie wyników, wersja badania i zgodność z zamrożonymi zasadami NIE są sprawdzane.** Pole `pochodzenie` to etykieta: odrzuca pomyłkę (np. SZTUCZNE), ale każdy może ją wpisać, więc niczego nie dowodzi.
+- Osobno, poza Hard Veto: test kodu porównuje zamrożone pliki z `ZATWIERDZONE.sha256`, a program badania zapisuje w metryce sumy danych, kodu i wyników. Hard Veto żadnej z tych rzeczy nie czyta.
+- Przed ewentualnym odblokowaniem trzeba powiązać wyniki z metryką badania i zamrożonymi zasadami. To jeszcze nie istnieje.
 - Blokady nie obejdzie inny kod ani parametr, ale zmieni ją każdy, kto ma prawo edycji pliku.
 - Hard Veto działa tylko tam, gdzie zostanie wywołane. Przyszła ścieżka wejść musi je wywoływać i przyjmować wyłącznie `blokada === false`.
 - Weta rynkowe (dane, sesja, spread, wiadomości) to nadal Etap 3.
