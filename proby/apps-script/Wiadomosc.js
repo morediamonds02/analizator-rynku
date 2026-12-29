@@ -1,7 +1,7 @@
-/* Treść sygnału. Poziomów cen nie ma w wiadomości: tylko odległości w procentach. Program niczego sam nie wysyła. */
-var WIADOMOSC = (function () {
+/* Treść sygnału. Poziomów cen nie ma w wiadomości: tylko odległości w procentach. Ten plik niczego nie wysyła. */
+const WIADOMOSC = (function () {
   "use strict";
-  var FOREX = ["EUR/USD", "GBP/USD", "USD/JPY"], POLA = ["cena", "wejscie", "uniewaznienie", "poziomOceny"];
+  var POLA = ["cena", "wejscie", "uniewaznienie", "poziomOceny"];
   function godzina(t) { return new Date(t).toLocaleString("pl-PL", { timeZone: "Europe/Warsaw", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) }
   function proc(x) { return (100 * Math.abs(x)).toFixed(2).replace(".", ",") + "%" }
   // Ostatnia zapora: żadna cena prognozy, w żadnym zaokrągleniu, nie może znaleźć się w tekście
@@ -26,5 +26,5 @@ var WIADOMOSC = (function () {
   }
   var KONIEC = { cel: "osiągnięty cel", uniewaznienie: "scenariusz unieważniony", czas: "minął czas ważności" };
   function wyjscie(p, powod) { if (!KONIEC[powod]) throw new Error("Nieznany powód wyjścia"); return bezCen([p.rynek + ": WYJŚCIE", "Powód: " + KONIEC[powod], "Nr " + p.id].join("\n"), p) }
-  return { wejscie: wejscie, wyjscie: wyjscie, bezCen: bezCen, FOREX: FOREX };
+  return Object.freeze({ wejscie: wejscie, wyjscie: wyjscie, bezCen: bezCen });
 })();

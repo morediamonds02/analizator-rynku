@@ -1,5 +1,5 @@
 "use strict";
-// Składa plik do wklejenia i manifest z jednym pozwoleniem. Właściwego programu (Produkcja.js) celowo tu nie ma.
+// Składa plik do wklejenia i manifest. Hard Veto (produkcja/HardVeto.js) jest osobno: test go nie zawiera, nie zna i nie może zmienić.
 const fs=require("fs"),path=require("path"),vm=require("vm"),{SILNIK,RDZEN}=require("./srodowisko"),RT=path.join(__dirname,"../.."),cz=p=>fs.readFileSync(path.join(RT,p),"utf8").replace(/^"use strict";\n/,"");
 const pliki=[...SILNIK.filter(p=>!/(ocena|zakres|kwant)\.js$/.test(p)),...RDZEN];
 const zloz=w=>["/* Plik złożony automatycznie. Tylko atrapy: bez sieci, kluczy i prawdziwych notowań. */",...[...pliki,"proby/apps-script/Test-Google.js"].map(p=>"// ==== "+p+"\n"+cz(p))].join("\n").replace("@@WZORZEC@@",()=>w);

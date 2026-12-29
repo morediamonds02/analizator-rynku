@@ -1,4 +1,6 @@
 # Test na koncie Google i kontrola prywatnych archiwów (29.12.2026)
+> **Częściowo nieaktualne.** `Produkcja.js` usunięto, a „jednego uprawnienia” nie potwierdzono. Aktualny opis: `HARD_VETO_I_UPRAWNIENIA.md`.
+
 **Stan: test przygotowany i sprawdzony w symulacji. Na koncie Google jeszcze się nie odbył**, więc nie ma jeszcze żadnych prawdziwych pomiarów Google.
 Claude nie loguje się na konto właściciela: sesja Google dałaby dostęp także do poczty i plików. Właściciel wkleja jeden plik i sam udziela jednego pozwolenia.
 
@@ -21,7 +23,7 @@ Claude nie loguje się na konto właściciela: sesja Google dałaby dostęp tak�
 Granice: uruchomienie zatrzymane jeszcze przed pierwszym zapisem nie zostawia śladu i wygląda jak pominięte. Po przerwaniu tuż po wysłaniu wiadomość może dojść dwa razy z tym samym numerem albo, rzadko, wyjście może dojść bez wejścia: to celowy wybór zamiast zgubienia wyjścia.
 
 ## Uprawnienia Google
-Jedno: `https://www.googleapis.com/auth/script.scriptapp` (harmonogramy tego projektu). Manifest podaje je wprost, więc Google nie dobiera uprawnień sam. Używane usługi: `ScriptApp` (tworzenie, lista i usuwanie harmonogramów), `PropertiesService` (pamięć projektu), `LockService`, `Utilities.sleep`. Bez poczty, Dysku, Arkuszy i połączeń z siecią. Google może sam wysłać właścicielowi e-mail o błędzie zadania.
+W manifeście jedno (czy wystarczy, jeszcze nie potwierdzono): `https://www.googleapis.com/auth/script.scriptapp` (harmonogramy tego projektu). Manifest podaje je wprost, więc Google nie dobiera uprawnień sam. Używane usługi: `ScriptApp` (tworzenie, lista i usuwanie harmonogramów), `PropertiesService` (pamięć projektu), `LockService`, `Utilities.sleep`. Bez poczty, Dysku, Arkuszy i połączeń z siecią. Google może sam wysłać właścicielowi e-mail o błędzie zadania.
 
 ## Kontrola bezpieczeństwa
 | Sprawdzenie | Wynik |

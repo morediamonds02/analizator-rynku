@@ -1,12 +1,13 @@
-/* RDZEŃ: kolejność pracy, kolejka wiadomości i pilnowanie wyjść. Sam niczego nie pobiera, nie wysyła i nie zna sieci: wszystko dostaje z zewnątrz.
-   Wejście wychodzi tylko wtedy, gdy: tryb na to pozwala, dane są dobre i weto odpowie wyraźnie „nie blokuję”. Brak weta blokuje. */
-const RDZEN = (function () {
+/* RDZEŃ TESTU: kolejność pracy, kolejka wiadomości i pilnowanie wyjść. Zna wyłącznie test.
+   Nie przyjmuje żadnych parametrów, pracuje tylko na stałym zestawie ATRAPY i tylko na zapisie AFTEST_stan. Każda wiadomość ma [TEST], każdy numer TEST-.
+   Nie ma tu innego trybu ani przełącznika. Próbne weto sprawdza mechanizm: brak, błąd lub niejasna odpowiedź blokuje sztuczne wejście. */
+const RDZEN_TESTU = (function () {
   "use strict";
   const U = Object.freeze({ rynki: Object.freeze(["BTC/USDT", "ETH/USDT", "SOL/USDT", "BNB/USDT", "XRP/USDT", "EUR/USD", "GBP/USD", "USD/JPY"]), ile: 1000, krok: 9e5, spoznienie: 6e5, budzet: 5e4, pamietane: 80 });
-  const TEST = "AFTEST_stan", PRODUKCJA = "AF_stan";
-  function wczytaj(p) { const s = p.pamiec.getProperty(p.klucz); return s ? JSON.parse(s) : { swieca: {}, otwarte: [], kolejka: [], wyslane: [], puls: 0, spoznione: 0, bledy: 0, weto: 0 } }
-  function zapisz(p, s) { s.wyslane = s.wyslane.slice(-U.pamietane); p.pamiec.setProperty(p.klucz, JSON.stringify(s)) }
-  function dodaj(p, s, id, tekst, wejscie, doKiedy) { if (s.wyslane.indexOf(id) >= 0 || s.kolejka.some(function (k) { return k.id === id })) return; s.kolejka.push({ id: id, tekst: (p.tryb === "test" ? "[TEST] " : "") + tekst, wejscie: wejscie, doKiedy: doKiedy, wTrakcie: false }) }
+  const ZAPIS = "AFTEST_stan";
+  function wczytaj(p) { const s = p.pamiec.getProperty(ZAPIS); return s ? JSON.parse(s) : { swieca: {}, otwarte: [], kolejka: [], wyslane: [], puls: 0, spoznione: 0, bledy: 0, weto: 0 } }
+  function zapisz(p, s) { s.wyslane = s.wyslane.slice(-U.pamietane); p.pamiec.setProperty(ZAPIS, JSON.stringify(s)) }
+  function dodaj(p, s, id, tekst, wejscie, doKiedy) { if (s.wyslane.indexOf(id) >= 0 || s.kolejka.some(function (k) { return k.id === id })) return; s.kolejka.push({ id: id, tekst: "[TEST] " + tekst, wejscie: wejscie, doKiedy: doKiedy, wTrakcie: false }) }
   function koniecPrognozy(p, sw, teraz) { // w jednej świecy liczy się wynik gorszy
     const s = p.decyzja === "KUPUJ" ? 1 : -1, kres = p.t + p.horyzont * 6e4;
     for (let i = 0; i < sw.length; i++) { const c = sw[i]; if (c.t < p.t) continue; if (c.t >= kres) break;
@@ -20,7 +21,7 @@ const RDZEN = (function () {
       let ok = false; k.wTrakcie = true; zapisz(p, s);
       for (let j = 0; j < 3 && !ok; j++) { if (j) p.spij(2000); try { ok = p.wyslij(k.tekst) === true } catch (e) { s.bledy++ } }
       if (ok) { s.wyslane.push(k.id); s.kolejka.splice(i, 1) } else { k.wTrakcie = false; i++ } zapisz(p, s) } } // wyjście nigdy się nie przedawnia
-  function rynek(p, s, r, wejscia) {
+  function rynek(p, s, r) {
     const oczek = Math.floor(p.zegar() / U.krok) * U.krok - U.krok; if (s.swieca[r] >= oczek) return; // nic nowego się nie zamknęło
     if (AF.isFx(r) && !AF.fxOpen(oczek) && !s.otwarte.some(function (x) { return x.rynek === r })) return;
     const teraz = p.zegar(), k = AF.kontrola(r, "15min", JSON.parse(p.dane(r, U.ile, teraz)), teraz), b = k.swiece;
@@ -30,19 +31,19 @@ const RDZEN = (function () {
       dodaj(p, s, x.id + "-K", WIADOMOSC.wyjscie(x, powod), false, 0); return false });
     if (!k.ok || b.length < 500) return; // wątpliwe dane: bez nowego sygnału
     const c = b[b.length - 1], t = c.t + U.krok; if (s.swieca[r] >= c.t) return; s.swieca[r] = c.t;
-    if (!wejscia || s.otwarte.some(function (x) { return x.rynek === r }) || s.kolejka.some(function (q) { return !q.wejscie })) return; // zaległe wyjście wstrzymuje nowe wejścia
+    if (typeof p.probneWeto !== "function" || s.otwarte.some(function (x) { return x.rynek === r }) || s.kolejka.some(function (q) { return !q.wejscie })) return; // zaległe wyjście wstrzymuje nowe wejścia
     const f = p.ocena(r, b); if (!f || f.side !== 1 && f.side !== -1 || !(f.w > 0)) return;
-    const x = { id: (p.tryb === "test" ? "TEST-" : "") + r.replace("/", "") + "-" + t.toString(36), rynek: r, t: t, cena: c.c, wejscie: c.c, horyzont: 240, decyzja: f.side > 0 ? "KUPUJ" : "SPRZEDAJ", poziomOceny: c.c * (1 + f.side * f.w), uniewaznienie: c.c * (1 - f.side * f.w) };
-    const v = p.veto(r, b, x); if (!v || v.blokada !== false) { s.weto++; return }
+    const x = { id: "TEST-" + r.replace("/", "") + "-" + t.toString(36), rynek: r, t: t, cena: c.c, wejscie: c.c, horyzont: 240, decyzja: f.side > 0 ? "KUPUJ" : "SPRZEDAJ", poziomOceny: c.c * (1 + f.side * f.w), uniewaznienie: c.c * (1 - f.side * f.w) };
+    const v = p.probneWeto(r, b, x); if (!v || v.blokada !== false) { s.weto++; return }
     if (teraz - t > U.spoznienie) { s.spoznione++; return }
     const tekst = WIADOMOSC.wejscie(x); s.otwarte.push(x); dodaj(p, s, x.id, tekst, true, t + U.spoznienie) }
-  function cykl(p) {
-    if (p.tryb === "test" ? p.klucz !== TEST : p.tryb !== "produkcja" || p.klucz !== PRODUKCJA) throw new Error("Tryb i pamięć nie pasują do siebie");
-    const wejscia = (p.tryb === "test" || p.testy26 === true) && typeof p.veto === "function";
+  function cykl() {
+    if (arguments.length) throw new Error("Rdzeń testu nie przyjmuje parametrów");
+    const p = ATRAPY;
     if (!p.blokada.tryLock(1000)) return "zajęte";
     try { const s = wczytaj(p), start = Date.now(); let pominiete = 0;
-      U.rynki.forEach(function (r) { if (Date.now() - start > U.budzet) { pominiete++; return } const przed = JSON.stringify(s); try { rynek(p, s, r, wejscia) } catch (e) { s.bledy++ } if (JSON.stringify(s) !== przed) zapisz(p, s) });
+      U.rynki.forEach(function (r) { if (Date.now() - start > U.budzet) { pominiete++; return } const przed = JSON.stringify(s); try { rynek(p, s, r) } catch (e) { s.bledy++ } if (JSON.stringify(s) !== przed) zapisz(p, s) });
       wyslijKolejke(p, s); s.puls = p.zegar(); zapisz(p, s); return pominiete ? "niepełne" : "ok" }
     finally { p.blokada.releaseLock() } }
-  return Object.freeze({ cykl: cykl, USTAWIENIA: U, TEST: TEST, PRODUKCJA: PRODUKCJA });
+  return Object.freeze({ cykl: cykl, USTAWIENIA: U });
 })();

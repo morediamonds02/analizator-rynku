@@ -1,0 +1,27 @@
+/* MINIMALNY TEST UPRAWNIEŃ. Sprawdza tylko PropertiesService i LockService.
+   Bez harmonogramów, sieci, poczty, Dysku, Arkuszy, kluczy i notowań.
+   Zapisuje jeden próbny wpis w pamięci tego projektu i od razu go usuwa. Wynik jest tylko w dzienniku. */
+function SPRAWDZ_UPRAWNIENIA() {
+  const wynik = [];
+  function proba(nazwa, praca) {
+    try { wynik.push(nazwa + ": " + praca()) }
+    catch (e) { wynik.push(nazwa + ": BŁĄD: " + (e && e.message)) }
+  }
+  proba("PropertiesService", function () {
+    const pamiec = PropertiesService.getScriptProperties(), klucz = "AFUPR_proba";
+    if (pamiec.getProperty(klucz) !== null) return "wpis " + klucz + " już istnieje, nic nie zmieniam";
+    try {
+      pamiec.setProperty(klucz, "1");
+      return pamiec.getProperty(klucz) === "1" ? "zapis i odczyt działają" : "odczyt nie zgadza się z zapisem";
+    } finally { pamiec.deleteProperty(klucz) }
+  });
+  proba("LockService", function () {
+    const blokada = LockService.getScriptLock();
+    if (!blokada.tryLock(1000)) return "blokada zajęta";
+    blokada.releaseLock();
+    return "blokada działa";
+  });
+  const tekst = wynik.join("\n");
+  console.log(tekst);
+  return tekst;
+}
