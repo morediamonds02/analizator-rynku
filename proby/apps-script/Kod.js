@@ -14,17 +14,21 @@ function koniecPrognozy(p, sw, teraz) { // w jednej świecy liczy się wynik gor
   for (var i = 0; i < sw.length; i++) { var c = sw[i]; if (c.t < p.t) continue; if (c.t >= kres) break;
     if (s * ((s > 0 ? c.l : c.h) - p.uniewaznienie) <= 0) return "uniewaznienie"; if (s * ((s > 0 ? c.h : c.l) - p.poziomOceny) >= 0) return "cel" }
   return teraz >= kres ? "czas" : null }
-// Wejście traci sens po kilku minutach i wtedy znika razem z prognozą. Wyjście jest ponawiane przez dobę.
-function wyslijKolejke(w, s) { for (var i = 0; i < s.kolejka.length;) { var k = s.kolejka[i], ok = false; if (ATRAPA_ZEGAR() > k.doKiedy) { s.kolejka.splice(i, 1); if (k.wejscie) { s.spoznione++; s.otwarte = s.otwarte.filter(function (p) { return p.id !== k.id }) } else s.utracone = (s.utracone || 0) + 1; zapiszStan(w, s); continue }
+// Wejście traci sens po kilku minutach i wtedy znika razem z prognozą. Gdy praca urwała się w trakcie wysyłki, mogło dotrzeć: prognoza zostaje, żeby nie zabrakło wyjścia. Wyjście jest ponawiane przez dobę.
+function wyslijKolejke(w, s) { for (var i = 0; i < s.kolejka.length;) { var k = s.kolejka[i], ok = false; if (ATRAPA_ZEGAR() > k.doKiedy) { s.kolejka.splice(i, 1); if (k.wejscie && k.wTrakcie) s.wyslane.push(k.id); else if (k.wejscie) { s.spoznione++; s.otwarte = s.otwarte.filter(function (p) { return p.id !== k.id }) } else s.utracone = (s.utracone || 0) + 1; zapiszStan(w, s); continue }
+    k.wTrakcie = true; zapiszStan(w, s);
     for (var j = 0; j < 3 && !ok; j++) { if (j) Utilities.sleep(2000); try { ok = ATRAPA_TELEGRAM(k.tekst) === true } catch (e) { s.bledy++ } }
-    if (ok) { s.wyslane.push(k.id); s.kolejka.splice(i, 1) } else i++; zapiszStan(w, s) } }
+    if (ok) { s.wyslane.push(k.id); s.kolejka.splice(i, 1) } else { k.wTrakcie = false; i++ } zapiszStan(w, s) } }
 function uruchom() {
   var blokada = LockService.getScriptLock(); if (!blokada.tryLock(1000)) return "zajęte";
-  try { var w = PropertiesService.getScriptProperties(), s = wczytajStan(w), start = Date.now(), pominiete = 0;
+  try { var w = typeof ATRAPA_PAMIEC === "function" ? ATRAPA_PAMIEC() : PropertiesService.getScriptProperties(), s = wczytajStan(w), start = Date.now(), pominiete = 0;
     USTAWIENIA.rynki.forEach(function (rynek) {
-      if (Date.now() - start > USTAWIENIA.budzet) { pominiete++; return }
-      try { var teraz = ATRAPA_ZEGAR(), sw = JSON.parse(ATRAPA_DANYCH(rynek, USTAWIENIA.ile, teraz)), k = AF.kontrola(rynek, "15min", sw, teraz), b = k.swiece;
-        s.otwarte = s.otwarte.filter(function (p) { if (p.rynek !== rynek) return true; var r = koniecPrognozy(p, b, teraz); if (!r) return true; var czeka = s.kolejka.findIndex(function (k) { return k.id === p.id }); if (czeka >= 0) { s.kolejka.splice(czeka, 1); s.spoznione++; return false } // wejście nie dotarło, więc wyjście byłoby niezrozumiałe
+      try { if (Date.now() - start > USTAWIENIA.budzet) { pominiete++; return }
+        // nic nowego się nie zamknęło: bez pobierania i liczenia. Dzięki temu można uruchamiać co 5 minut.
+        var oczek = Math.floor(ATRAPA_ZEGAR() / USTAWIENIA.krok) * USTAWIENIA.krok - USTAWIENIA.krok; if (s.swieca[rynek] >= oczek) return;
+        if (AF.isFx(rynek) && !AF.fxOpen(oczek) && !s.otwarte.some(function (p) { return p.rynek === rynek })) return;
+        var teraz = ATRAPA_ZEGAR(), sw = JSON.parse(ATRAPA_DANYCH(rynek, USTAWIENIA.ile, teraz)), k = AF.kontrola(rynek, "15min", sw, teraz), b = k.swiece;
+        s.otwarte = s.otwarte.filter(function (p) { if (p.rynek !== rynek) return true; var r = koniecPrognozy(p, b, teraz); if (!r) return true; var czeka = s.kolejka.findIndex(function (k) { return k.id === p.id }); if (czeka >= 0 && !s.kolejka[czeka].wTrakcie) { s.kolejka.splice(czeka, 1); s.spoznione++; return false } if (czeka >= 0) s.kolejka.splice(czeka, 1); // wejście nie dotarło, więc wyjście byłoby niezrozumiałe
           dodaj(s, p.id + "-K", WIADOMOSC.wyjscie(p, r), teraz + USTAWIENIA.wyjscieDo, false); return false });
         if (!k.ok || b.length < 500) return; // wątpliwe dane: bez nowego sygnału
         var ost = b[b.length - 1].t; if (s.swieca[rynek] >= ost) return; s.swieca[rynek] = ost;
