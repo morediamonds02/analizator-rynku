@@ -1,0 +1,5 @@
+"use strict";
+// Pomiar czasu obliczeń na sztucznych świecach, na zwykłym komputerze. To nie jest pomiar serwerów Google.
+const {srodowisko}=require("./srodowisko");let s=3;const x=()=>((s=Math.imul(s,1103515245)+12345&0x7fffffff)/0x7fffffff),Q=9e5,T=Date.parse("2030-03-06T00:00:00Z"),sw=[];let p=100;for(let t=T-1000*Q;t<T;t+=Q){const o=p;p*=1+(x()-.5)*.003;sw.push({t,o,h:Math.max(o,p)*1.001,l:Math.min(o,p)*.999,c:p})}
+const d=JSON.stringify(sw),c=[];let teraz=T;for(let i=0;i<10;i++){const e=srodowisko({ATRAPA_ZEGAR:()=>teraz,ATRAPA_DANYCH:()=>d,ATRAPA_TELEGRAM:()=>true});e.run('USTAWIENIA.dopuszczone=true;USTAWIENIA.rynki=["BTC/USDT","ETH/USDT","SOL/USDT","BNB/USDT","XRP/USDT","ADA/USDT","DOGE/USDT","LINK/USDT"]');const a=performance.now();const w=e.run("uruchom()");c.push(performance.now()-a);if(w!=="ok"||e.stan().bledy)throw Error("błąd próby")}
+c.sort((a,b)=>a-b);console.log(`8 rynków po 1000 świec, 10 powtórzeń: mediana ${(c[5]/1000).toFixed(2)} s, najdłużej ${(c[9]/1000).toFixed(2)} s; 96 uruchomień dziennie: ${(96*c[9]/6e4).toFixed(1)} min z 90`)
