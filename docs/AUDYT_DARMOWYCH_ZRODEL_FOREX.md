@@ -1,4 +1,5 @@
 # Audyt darmowych źródeł Forex (29.12.2026)
+> Rekomendację zastąpił drugi audyt: `AUDYT_FOREX_2.md`.
 Sprawdzono tylko strony informacyjne, regulaminy i opisy. Nie pobrano cen, nie użyto kluczy, nie uruchomiono żadnego pobierania. Jakości i kompletności plików **nie zmierzono**: do tego potrzebne są same dane.
 
 ## Wniosek
