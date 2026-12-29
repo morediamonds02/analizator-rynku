@@ -1,59 +1,4 @@
 /* Plik złożony automatycznie. Tylko atrapy: bez sieci, kluczy i prawdziwych notowań. */
-/* TEST NA KONCIE GOOGLE. Tylko sztuczne świece liczone wzorem. Bez internetu, kluczy, plików, poczty i Telegrama.
-   1. SPRAWDZ   2. START   3. po dobie RAPORT   (STOP kończy wcześniej, WYCZYSC usuwa zapisy testu) */
-var T = { czas: 24 * 36e5, wzorzec: "0.207762712;0.220997230;0.006981931;0.849944059;0.179981503;0.004815141;28;31" }, T_START = Date.now();
-var ATRAPA_ZEGAR = function () { return Date.now() };
-function T_szum(n) { n = Math.imul(n ^ n >>> 15, 2246822519); n = Math.imul(n ^ n >>> 13, 3266489917); return ((n ^ n >>> 16) >>> 0) / 4294967296 - .5 }
-function T_cena(r, k) { var x = 0, m = k % 1e6 | 0; for (var j = 1; j <= 6; j++) x += .004 * Math.sin(k / (7 * j * j + r) + r * j); return (r === 7 ? 150 : r > 4 ? 1.1 : 100) * Math.exp(x + .001 * T_szum(m * 8 + r)) }
-var ATRAPA_DANYCH = function (rynek, ile, teraz) { var Q = USTAWIENIA.krok, r = USTAWIENIA.rynki.indexOf(rynek), n = Math.floor(teraz / Q), l = [];
-  for (var k = n; l.length < ile; k--) { var t = k * Q; if (r > 4 && !AF.fxOpen(t)) continue; var o = T_cena(r, k - 1), c = T_cena(r, k), z = .0004 * (1 + T_szum(k % 1e6 * 8 + r + 77)); l.push({ t: t, o: o, h: Math.max(o, c) * (1 + z), l: Math.min(o, c) * (1 - z), c: c }) }
-  return JSON.stringify(l.reverse()) };
-// Prawdziwe obliczenie silnika dla czasu, sztuczny kierunek dla sprawdzenia wiadomości
-var ATRAPA_OCENY = function (rynek, sw) { var f = AF.forecast(sw, rynek), n = Math.floor(sw[sw.length - 1].t / USTAWIENIA.krok) + USTAWIENIA.rynki.indexOf(rynek) * 3; return { side: n % 9 === 0 ? 1 : n % 9 === 4 ? -1 : 0, w: Math.max(f.w, .003) } };
-function T_pam() { return PropertiesService.getScriptProperties() }
-var T_nr = 0, T_przerwij = "", T_martwy = false, T_zapisy = 0;
-var ATRAPA_PAMIEC = function () { var p = T_pam(); return { getProperty: function (k) { return p.getProperty(k) }, setProperty: function (k, v) { if (T_martwy) throw new Error("PRZERWANO"); p.setProperty(k, v); if (T_przerwij === "zapis" && ++T_zapisy === 4) { T_martwy = true; throw new Error("PRZERWANO") } } } };
-var ATRAPA_TELEGRAM = function (tekst) { if (T_martwy) throw new Error("PRZERWANO"); if (Math.random() < .1) throw new Error("udawana awaria"); // zamiast wysyłki: ślad w pamięci testu
-  var l = tekst.split("\n"); T_pam().setProperty("t_w_" + Date.now().toString(36) + "_" + (T_nr++) + Math.random().toString(36).slice(2, 6), l[l.length - 1].slice(3) + (tekst.indexOf("WYJŚCIE") > 0 ? "|K" : "|W")); if (T_przerwij === "wysylka") { T_martwy = true; throw new Error("PRZERWANO") } return true };
-function T_bieg(kto) { var p = T_pam(), od = +p.getProperty("t_od"); if (!od) return; if (T_START > od + T.czas) { T_usun(); return }
-  USTAWIENIA.dopuszczone = true; var los = Math.random(); if (kto === "A") T_przerwij = los < .1 ? "zapis" : los < .2 ? "wysylka" : ""; // udawane nagłe wyłączenia
-  var w; try { w = uruchom() } catch (e) { w = "wyjątek" } if (T_martwy) w = "wyłączenie-" + T_przerwij; // dwa rodzaje
-  p.setProperty("t_r_" + T_START.toString(36) + "_" + kto + Math.random().toString(36).slice(2, 5), [kto, T_START, Date.now() - T_START, w].join("|")) }
-function zadanieA() { T_bieg("A") }
-function zadanieB() { T_bieg("B") }
-// Kolizja: kilka zadań naraz. W środku blokady nikt inny nie może podmienić znacznika.
-function kolizja() { var p = T_pam(), od = +p.getProperty("t_od"); if (!od) return; var b = LockService.getScriptLock(), ja = Math.random().toString(36).slice(2), w;
-  if (!b.tryLock(20000)) w = "bez blokady"; else { var a = Date.now(); p.setProperty("t_kto", ja); Utilities.sleep(3000); w = p.getProperty("t_kto") === ja ? "ok" : "KOLIZJA"; w += "~" + a + "~" + Date.now(); if (Math.random() < .5) b.releaseLock() } // co druga blokada celowo porzucona
-  p.setProperty("t_k_" + T_START.toString(36) + Math.random().toString(36).slice(2, 5), T_START + "|" + w) }
-function T_usun() { ScriptApp.getProjectTriggers().forEach(function (x) { if (["zadanieA", "zadanieB", "kolizja"].indexOf(x.getHandlerFunction()) >= 0) ScriptApp.deleteTrigger(x) }) }
-function T_wypisz(l) { var t = l.join("\n"); console.log(t); return t }
-function SPRAWDZ() { var l = ["SPRAWDZ " + new Date().toISOString()], t = Date.UTC(2030, 2, 5), a, c = [];
-  var x = AF.forecast(JSON.parse(ATRAPA_DANYCH("BTC/USDT", 1000, t)), "BTC/USDT"), y = AF.forecast(JSON.parse(ATRAPA_DANYCH("EUR/USD", 1000, t)), "EUR/USD"), s = [x.pr, x.avg, x.w, y.pr, y.avg, y.w].map(function (v) { return v.toFixed(9) }).join(";") + ";" + x.N + ";" + y.N;
-  l.push("Silnik: " + (s === T.wzorzec ? "identyczny z wzorcem" : "RÓŻNY " + s));
-  for (var i = 0; i < 5; i++) { a = Date.now(); USTAWIENIA.rynki.forEach(function (r) { AF.forecast(JSON.parse(ATRAPA_DANYCH(r, 1000, t + i * 9e5)), r) }); c.push(Date.now() - a) } l.push("Obliczenia 8 rynków, ms: " + c.join(", "));
-  a = Date.now(); for (i = 0; i < 20; i++) { T_pam().setProperty("t_x", "" + i); T_pam().getProperty("t_x") } T_pam().deleteProperty("t_x"); l.push("Zapis i odczyt pamięci, średnio ms: " + Math.round((Date.now() - a) / 20));
-  a = Date.now(); var b = LockService.getScriptLock(); b.tryLock(1000); b.releaseLock(); l.push("Blokada, ms: " + (Date.now() - a)); l.push("Sieć w kodzie: brak. Pozwolenie dotyczy tylko harmonogramu."); return T_wypisz(l) }
-function START() { var p = T_pam(); if (p.getProperty("t_od") && Date.now() < +p.getProperty("t_od") + T.czas) return T_wypisz(["Test już trwa. Najpierw STOP albo poczekaj na RAPORT."]); T_usun(); WYCZYSC(); p.setProperty("t_od", "" + Date.now());
-  ScriptApp.newTrigger("zadanieA").timeBased().everyMinutes(5).create(); ScriptApp.newTrigger("zadanieB").timeBased().everyMinutes(5).create();
-  for (var i = 0; i < 9; i++) ScriptApp.newTrigger("kolizja").timeBased().after((1 + 20 * Math.floor(i / 3)) * 6e4).create();
-  return T_wypisz(["Start " + new Date().toISOString() + ". Możesz zamknąć stronę. Za dobę uruchom RAPORT."]) }
-function STOP() { T_usun(); return T_wypisz(["Harmonogram testu usunięty. Zapisy zostały, możesz uruchomić RAPORT."]) }
-function WYCZYSC() { var p = T_pam(), w = p.getProperties(); Object.keys(w).forEach(function (k) { if (k === "stan" || k.indexOf("t_") === 0) p.deleteProperty(k) }) }
-function T_roz(v) { if (!v.length) return "brak"; v = v.slice().sort(function (a, b) { return a - b }); var q = function (x) { return v[Math.min(v.length - 1, Math.floor(x * v.length))] }; return "min " + v[0] + ", mediana " + q(.5) + ", 95% " + q(.95) + ", maks " + v[v.length - 1] }
-function RAPORT() { var w = T_pam().getProperties(), od = +w.t_od, l = ["RAPORT " + new Date().toISOString()]; if (!od) return T_wypisz(["Nie było testu."]); var ile = Math.min(Date.now() - od, T.czas), r = [], k = [], m = [];
-  Object.keys(w).forEach(function (x) { if (x.indexOf("t_r_") === 0) { var a = w[x].split("|"); r.push({ kto: a[0], t: +a[1], d: +a[2], w: a[3] }) } else if (x.indexOf("t_k_") === 0) { var b = w[x].split("|"); k.push({ t: +b[0], w: b[1] }) } else if (x.indexOf("t_w_") === 0) m.push(w[x]) });
-  r.sort(function (a, b) { return a.t - b.t }); l.push("Trwa godzin: " + (ile / 36e5).toFixed(1));
-  ["A", "B"].forEach(function (z) { var v = r.filter(function (x) { return x.kto === z }), g = []; for (var i = 1; i < v.length; i++) g.push(Math.round((v[i].t - v[i - 1].t) / 1000)); l.push("Zadanie " + z + ": " + v.length + " uruchomień z ok. " + Math.floor(ile / 3e5) + "; odstęp s (powinno być 300): " + T_roz(g) + "; przerw ponad 10 min: " + g.filter(function (x) { return x > 600 }).length) });
-  var lic = {}; r.forEach(function (x) { lic[x.w] = (lic[x.w] || 0) + 1 }); l.push("Wyniki: " + JSON.stringify(lic));
-  var liczyl = {}, op = []; r.forEach(function (x) { if (x.w !== "ok" || x.d < 0) return; var s = Math.floor(x.t / 9e5); if (!liczyl[s]) { liczyl[s] = 1; op.push(Math.round((x.t - s * 9e5) / 1000)) } }); l.push("Od zamknięcia świecy do pierwszej analizy, s: " + T_roz(op) + "; świec bez analizy: " + Math.max(0, Math.floor(ile / 9e5) - op.length));
-  l.push("Czas uruchomienia, ms: " + T_roz(r.map(function (x) { return x.d }))); var suma = r.reduce(function (a, x) { return a + x.d }, 0); l.push("Razem minut na dobę: " + (suma / 6e4 * 864e5 / ile).toFixed(1) + " z 90");
-  var nak = 0; r.forEach(function (x, i) { if (r[i + 1] && r[i + 1].t < x.t + x.d) nak++ }); l.push("Uruchomienia nałożone w czasie: " + nak);
-  var prz = k.map(function (x) { return x.w.split("~") }).filter(function (x) { return x.length === 3 }).sort(function (a, b) { return a[1] - b[1] }), zl = prz.filter(function (x) { return x[0] !== "ok" }).length; for (var j = 1; j < prz.length; j++) if (+prz[j][1] < +prz[j - 1][2]) zl++;
-  l.push("Próby kolizji: " + k.length + " z 9; naruszenia blokady: " + zl + "; bez blokady: " + k.filter(function (x) { return x.w === "bez blokady" }).length + "; rozrzut startu trójek s: " + [0, 3, 6].map(function (i) { var v = k.map(function (x) { return x.t }).sort(function (a, b) { return a - b }).slice(i, i + 3); return v.length === 3 ? Math.round((v[2] - v[0]) / 1000) : "?" }).join(", "));
-  var we = {}, wy = {}, pw = 0; m.forEach(function (x) { var a = x.split("|"), o = a[1] === "W" ? we : wy; if (o[a[0]]) pw++; o[a[0]] = 1 }); var st = w.stan ? JSON.parse(w.stan) : { otwarte: [], kolejka: [] }, cz = {}; st.otwarte.forEach(function (p) { cz[p.id] = 1 }); st.kolejka.forEach(function (q) { cz[q.id.replace(/-K$/, "")] = 1 });
-  l.push("Sygnały próbne: wejść " + Object.keys(we).length + ", wyjść " + Object.keys(wy).length + ", powtórek " + pw + " (dopuszczalne: tyle co wyłączeń przy wysyłce: " + (lic["wyłączenie-wysylka"] || 0) + "), zgubionych wyjść " + Object.keys(we).filter(function (x) { return !wy[x] && !cz[x] }).length + ", wyjść bez wejścia (możliwe tylko po wyłączeniu) " + Object.keys(wy).filter(function (x) { return !we[x] }).length + ", spóźnionych wejść " + (st.spoznione || 0));
-  l.push("Pamięć zajęta, bajty: " + JSON.stringify(w).length); return T_wypisz(l) }
-
 // ==== js/silnik/konfiguracja.js
 /* Silnik: rynki, interwały, parametry sygnałów i koszty rynku */
 (AF=>{
@@ -227,44 +172,123 @@ var WIADOMOSC = (function () {
   return { wejscie: wejscie, wyjscie: wyjscie, bezCen: bezCen, FOREX: FOREX };
 })();
 
-// ==== proby/apps-script/Kod.js
-/* PRÓBA Google Apps Script. Tylko atrapy: brak adresów, kluczy i zapytań do sieci. ATRAPA_* dostarcza test.
-   Kolejność: blokada → stan → nowe zamknięte świece → wyjścia → wejścia → kolejka wiadomości → puls. */
-var USTAWIENIA = { rynki: ["BTC/USDT", "ETH/USDT", "SOL/USDT", "BNB/USDT", "XRP/USDT", "EUR/USD", "GBP/USD", "USD/JPY"], ile: 1000, krok: 9e5, spoznienie: 10 * 6e4, budzet: 50000, wyjscieDo: 24 * 36e5,
-  dopuszczone: false }; // zmieni się dopiero po zaliczeniu 26 testów; do tego czasu odpowiedź brzmi CZEKAJ
-function wczytajStan(w) { var s = w.getProperty("stan"); return s ? JSON.parse(s) : { swieca: {}, otwarte: [], kolejka: [], wyslane: [], puls: 0, spoznione: 0, bledy: 0 } }
-function zapiszStan(w, s) { s.wyslane = s.wyslane.slice(-200); w.setProperty("stan", JSON.stringify(s)) }
-function dodaj(s, id, tekst, doKiedy, wejscie) { if (s.wyslane.indexOf(id) >= 0 || s.kolejka.some(function (k) { return k.id === id })) return; s.kolejka.push({ id: id, tekst: tekst, doKiedy: doKiedy, wejscie: wejscie }) }
-function ocenRynek(rynek, sw) { // atrapa reguł: poziomy próbne, bez znaczenia dla badania
-  var f = typeof ATRAPA_OCENY === "function" ? ATRAPA_OCENY(rynek, sw) : AF.forecast(sw, rynek), c = sw[sw.length - 1], t = c.t + USTAWIENIA.krok;
-  if (!f.side) return null; var w = Math.max(f.w, 1e-4);
-  return { id: rynek.replace("/", "") + "-" + t.toString(36), rynek: rynek, t: t, cena: c.c, wejscie: c.c, horyzont: 240, decyzja: f.side > 0 ? "KUPUJ" : "SPRZEDAJ", poziomOceny: c.c * (1 + f.side * w), uniewaznienie: c.c * (1 - f.side * w) } }
-function koniecPrognozy(p, sw, teraz) { // w jednej świecy liczy się wynik gorszy
-  var s = p.decyzja === "KUPUJ" ? 1 : -1, kres = p.t + p.horyzont * 6e4;
-  for (var i = 0; i < sw.length; i++) { var c = sw[i]; if (c.t < p.t) continue; if (c.t >= kres) break;
-    if (s * ((s > 0 ? c.l : c.h) - p.uniewaznienie) <= 0) return "uniewaznienie"; if (s * ((s > 0 ? c.h : c.l) - p.poziomOceny) >= 0) return "cel" }
-  return teraz >= kres ? "czas" : null }
-// Wejście traci sens po kilku minutach i wtedy znika razem z prognozą. Gdy praca urwała się w trakcie wysyłki, mogło dotrzeć: prognoza zostaje, żeby nie zabrakło wyjścia. Wyjście jest ponawiane przez dobę.
-function wyslijKolejke(w, s) { for (var i = 0; i < s.kolejka.length;) { var k = s.kolejka[i], ok = false; if (ATRAPA_ZEGAR() > k.doKiedy) { s.kolejka.splice(i, 1); if (k.wejscie && k.wTrakcie) s.wyslane.push(k.id); else if (k.wejscie) { s.spoznione++; s.otwarte = s.otwarte.filter(function (p) { return p.id !== k.id }) } else s.utracone = (s.utracone || 0) + 1; zapiszStan(w, s); continue }
-    k.wTrakcie = true; zapiszStan(w, s);
-    for (var j = 0; j < 3 && !ok; j++) { if (j) Utilities.sleep(2000); try { ok = ATRAPA_TELEGRAM(k.tekst) === true } catch (e) { s.bledy++ } }
-    if (ok) { s.wyslane.push(k.id); s.kolejka.splice(i, 1) } else { k.wTrakcie = false; i++ } zapiszStan(w, s) } }
-function uruchom() {
-  var blokada = LockService.getScriptLock(); if (!blokada.tryLock(1000)) return "zajęte";
-  try { var w = typeof ATRAPA_PAMIEC === "function" ? ATRAPA_PAMIEC() : PropertiesService.getScriptProperties(), s = wczytajStan(w), start = Date.now(), pominiete = 0;
-    USTAWIENIA.rynki.forEach(function (rynek) {
-      try { if (Date.now() - start > USTAWIENIA.budzet) { pominiete++; return }
-        // nic nowego się nie zamknęło: bez pobierania i liczenia. Dzięki temu można uruchamiać co 5 minut.
-        var oczek = Math.floor(ATRAPA_ZEGAR() / USTAWIENIA.krok) * USTAWIENIA.krok - USTAWIENIA.krok; if (s.swieca[rynek] >= oczek) return;
-        if (AF.isFx(rynek) && !AF.fxOpen(oczek) && !s.otwarte.some(function (p) { return p.rynek === rynek })) return;
-        var teraz = ATRAPA_ZEGAR(), sw = JSON.parse(ATRAPA_DANYCH(rynek, USTAWIENIA.ile, teraz)), k = AF.kontrola(rynek, "15min", sw, teraz), b = k.swiece;
-        s.otwarte = s.otwarte.filter(function (p) { if (p.rynek !== rynek) return true; var r = koniecPrognozy(p, b, teraz); if (!r) return true; var czeka = s.kolejka.findIndex(function (k) { return k.id === p.id }); if (czeka >= 0 && !s.kolejka[czeka].wTrakcie) { s.kolejka.splice(czeka, 1); s.spoznione++; return false } if (czeka >= 0) s.kolejka.splice(czeka, 1); // wejście nie dotarło, więc wyjście byłoby niezrozumiałe
-          dodaj(s, p.id + "-K", WIADOMOSC.wyjscie(p, r), teraz + USTAWIENIA.wyjscieDo, false); return false });
-        if (!k.ok || b.length < 500) return; // wątpliwe dane: bez nowego sygnału
-        var ost = b[b.length - 1].t; if (s.swieca[rynek] >= ost) return; s.swieca[rynek] = ost;
-        if (!USTAWIENIA.dopuszczone || s.otwarte.some(function (p) { return p.rynek === rynek })) return;
-        var p = ocenRynek(rynek, b); if (!p) return; if (teraz - p.t > USTAWIENIA.spoznienie) { s.spoznione++; return }
-        var tekst = WIADOMOSC.wejscie(p); s.otwarte.push(p); dodaj(s, p.id, tekst, p.t + USTAWIENIA.spoznienie, true);
-      } catch (e) { s.bledy++ } zapiszStan(w, s) });
-    zapiszStan(w, s); wyslijKolejke(w, s); s.puls = ATRAPA_ZEGAR(); zapiszStan(w, s); return pominiete ? "niepełne" : "ok" }
-  finally { blokada.releaseLock() } }
+// ==== proby/apps-script/Rdzen.js
+/* RDZEŃ: kolejność pracy, kolejka wiadomości i pilnowanie wyjść. Sam niczego nie pobiera, nie wysyła i nie zna sieci: wszystko dostaje z zewnątrz.
+   Wejście wychodzi tylko wtedy, gdy: tryb na to pozwala, dane są dobre i weto odpowie wyraźnie „nie blokuję”. Brak weta blokuje. */
+const RDZEN = (function () {
+  "use strict";
+  const U = Object.freeze({ rynki: Object.freeze(["BTC/USDT", "ETH/USDT", "SOL/USDT", "BNB/USDT", "XRP/USDT", "EUR/USD", "GBP/USD", "USD/JPY"]), ile: 1000, krok: 9e5, spoznienie: 6e5, budzet: 5e4, pamietane: 80 });
+  const TEST = "AFTEST_stan", PRODUKCJA = "AF_stan";
+  function wczytaj(p) { const s = p.pamiec.getProperty(p.klucz); return s ? JSON.parse(s) : { swieca: {}, otwarte: [], kolejka: [], wyslane: [], puls: 0, spoznione: 0, bledy: 0, weto: 0 } }
+  function zapisz(p, s) { s.wyslane = s.wyslane.slice(-U.pamietane); p.pamiec.setProperty(p.klucz, JSON.stringify(s)) }
+  function dodaj(p, s, id, tekst, wejscie, doKiedy) { if (s.wyslane.indexOf(id) >= 0 || s.kolejka.some(function (k) { return k.id === id })) return; s.kolejka.push({ id: id, tekst: (p.tryb === "test" ? "[TEST] " : "") + tekst, wejscie: wejscie, doKiedy: doKiedy, wTrakcie: false }) }
+  function koniecPrognozy(p, sw, teraz) { // w jednej świecy liczy się wynik gorszy
+    const s = p.decyzja === "KUPUJ" ? 1 : -1, kres = p.t + p.horyzont * 6e4;
+    for (let i = 0; i < sw.length; i++) { const c = sw[i]; if (c.t < p.t) continue; if (c.t >= kres) break;
+      if (s * ((s > 0 ? c.l : c.h) - p.uniewaznienie) <= 0) return "uniewaznienie"; if (s * ((s > 0 ? c.h : c.l) - p.poziomOceny) >= 0) return "cel" }
+    return teraz >= kres ? "czas" : null }
+  // Przed próbą wysyłki zapisujemy „w trakcie”. Jeśli praca urwie się przed potwierdzeniem, wiadomość MOGŁA dotrzeć.
+  function wyslijKolejke(p, s) { for (let i = 0; i < s.kolejka.length;) { const k = s.kolejka[i];
+      if (k.wejscie && p.zegar() > k.doKiedy) { // spóźnione wejście
+        s.kolejka.splice(i, 1); if (k.wTrakcie) s.wyslane.push(k.id); // mogło dotrzeć: prognoza zostaje i dostanie wyjście
+        else { s.spoznione++; s.otwarte = s.otwarte.filter(function (x) { return x.id !== k.id }) } zapisz(p, s); continue }
+      let ok = false; k.wTrakcie = true; zapisz(p, s);
+      for (let j = 0; j < 3 && !ok; j++) { if (j) p.spij(2000); try { ok = p.wyslij(k.tekst) === true } catch (e) { s.bledy++ } }
+      if (ok) { s.wyslane.push(k.id); s.kolejka.splice(i, 1) } else { k.wTrakcie = false; i++ } zapisz(p, s) } } // wyjście nigdy się nie przedawnia
+  function rynek(p, s, r, wejscia) {
+    const oczek = Math.floor(p.zegar() / U.krok) * U.krok - U.krok; if (s.swieca[r] >= oczek) return; // nic nowego się nie zamknęło
+    if (AF.isFx(r) && !AF.fxOpen(oczek) && !s.otwarte.some(function (x) { return x.rynek === r })) return;
+    const teraz = p.zegar(), k = AF.kontrola(r, "15min", JSON.parse(p.dane(r, U.ile, teraz)), teraz), b = k.swiece;
+    s.otwarte = s.otwarte.filter(function (x) { if (x.rynek !== r) return true; const powod = koniecPrognozy(x, b, teraz); if (!powod) return true;
+      const c = s.kolejka.findIndex(function (q) { return q.id === x.id });
+      if (c >= 0) { const mogloDotrzec = s.kolejka[c].wTrakcie; s.kolejka.splice(c, 1); if (!mogloDotrzec) { s.spoznione++; return false } s.wyslane.push(x.id) } // wejście na pewno nie dotarło: wyjście byłoby niezrozumiałe
+      dodaj(p, s, x.id + "-K", WIADOMOSC.wyjscie(x, powod), false, 0); return false });
+    if (!k.ok || b.length < 500) return; // wątpliwe dane: bez nowego sygnału
+    const c = b[b.length - 1], t = c.t + U.krok; if (s.swieca[r] >= c.t) return; s.swieca[r] = c.t;
+    if (!wejscia || s.otwarte.some(function (x) { return x.rynek === r }) || s.kolejka.some(function (q) { return !q.wejscie })) return; // zaległe wyjście wstrzymuje nowe wejścia
+    const f = p.ocena(r, b); if (!f || f.side !== 1 && f.side !== -1 || !(f.w > 0)) return;
+    const x = { id: (p.tryb === "test" ? "TEST-" : "") + r.replace("/", "") + "-" + t.toString(36), rynek: r, t: t, cena: c.c, wejscie: c.c, horyzont: 240, decyzja: f.side > 0 ? "KUPUJ" : "SPRZEDAJ", poziomOceny: c.c * (1 + f.side * f.w), uniewaznienie: c.c * (1 - f.side * f.w) };
+    const v = p.veto(r, b, x); if (!v || v.blokada !== false) { s.weto++; return }
+    if (teraz - t > U.spoznienie) { s.spoznione++; return }
+    const tekst = WIADOMOSC.wejscie(x); s.otwarte.push(x); dodaj(p, s, x.id, tekst, true, t + U.spoznienie) }
+  function cykl(p) {
+    if (p.tryb === "test" ? p.klucz !== TEST : p.tryb !== "produkcja" || p.klucz !== PRODUKCJA) throw new Error("Tryb i pamięć nie pasują do siebie");
+    const wejscia = (p.tryb === "test" || p.testy26 === true) && typeof p.veto === "function";
+    if (!p.blokada.tryLock(1000)) return "zajęte";
+    try { const s = wczytaj(p), start = Date.now(); let pominiete = 0;
+      U.rynki.forEach(function (r) { if (Date.now() - start > U.budzet) { pominiete++; return } const przed = JSON.stringify(s); try { rynek(p, s, r, wejscia) } catch (e) { s.bledy++ } if (JSON.stringify(s) !== przed) zapisz(p, s) });
+      wyslijKolejke(p, s); s.puls = p.zegar(); zapisz(p, s); return pominiete ? "niepełne" : "ok" }
+    finally { p.blokada.releaseLock() } }
+  return Object.freeze({ cykl: cykl, USTAWIENIA: U, TEST: TEST, PRODUKCJA: PRODUKCJA });
+})();
+
+// ==== proby/apps-script/Test-Google.js
+/* TEST MECHANIZMU, NIE STRATEGII. Sztuczne świece liczone wzorem i sztuczne kierunki. Bez internetu, kluczy, plików, poczty i komunikatorów.
+   Kolejność: SPRAWDZ, START, po dobie RAPORT. STOP kończy wcześniej. WYCZYSC usuwa zapisy testu po zakończeniu.
+   Test rusza wyłącznie zapisy AFTEST_… i harmonogramy funkcji AFTEST_…; właściwego programu w tym pliku nie ma. */
+const T = Object.freeze({ czas: 24 * 36e5, p: "AFTEST_", wzorzec: "0.207762712;0.220997230;0.006981931;0.849944059;0.179981503;0.004815141;28;31", zadania: Object.freeze(["AFTEST_zadanieA", "AFTEST_zadanieB", "AFTEST_kolizja"]) }), T_START = Date.now(), T_ID = T_START.toString(36) + "_" + Math.random().toString(36).slice(2, 7);
+function T_pam() { return PropertiesService.getScriptProperties() }
+function T_zap(k, v) { T_pam().setProperty(T.p + k, String(v)) }
+function T_od(k) { return T_pam().getProperty(T.p + k) }
+function T_szum(n) { n = Math.imul(n ^ n >>> 15, 2246822519); n = Math.imul(n ^ n >>> 13, 3266489917); return ((n ^ n >>> 16) >>> 0) / 4294967296 - .5 }
+function T_cena(r, k) { let x = 0; for (let j = 1; j <= 6; j++) x += .004 * Math.sin(k / (7 * j * j + r) + r * j); return (r === 7 ? 150 : r > 4 ? 1.1 : 100) * Math.exp(x + .001 * T_szum(k % 1e6 * 8 + r)) }
+function T_dane(rynek, ile, teraz) { const Q = RDZEN.USTAWIENIA.krok, r = RDZEN.USTAWIENIA.rynki.indexOf(rynek), l = [];
+  for (let k = Math.floor(teraz / Q); l.length < ile; k--) { const t = k * Q; if (r > 4 && !AF.fxOpen(t)) continue; const o = T_cena(r, k - 1), c = T_cena(r, k), z = .0004 * (1 + T_szum(k % 1e6 * 8 + r + 77)); l.push({ t: t, o: o, h: Math.max(o, c) * (1 + z), l: Math.min(o, c) * (1 - z), c: c }) }
+  return JSON.stringify(l.reverse()) }
+// SZTUCZNY KIERUNEK z numeru świecy, bez związku z analizą. Silnik liczy się obok tylko po to, żeby zmierzyć czas; jego kierunek jest odrzucany.
+function T_sztucznyKierunek(rynek, sw) { AF.forecast(sw, rynek); const n = Math.floor(sw[sw.length - 1].t / RDZEN.USTAWIENIA.krok) + RDZEN.USTAWIENIA.rynki.indexOf(rynek) * 3; return { side: n % 9 === 0 ? 1 : n % 9 === 4 ? -1 : 0, w: .004 } }
+let T_przerwij = "", T_martwy = false, T_zapisy = 0, T_nr = 0;
+function T_wylacz(rodzaj) { T_zap("p_" + T_ID, rodzaj); T_martwy = true; throw new Error("PRZERWANO") } // od tej chwili to uruchomienie nic już nie zapisuje
+function T_zyje() { if (T_martwy) throw new Error("PRZERWANO") }
+const T_polaczenia = Object.freeze({ tryb: "test", klucz: RDZEN.TEST, zegar: function () { return Date.now() }, spij: function (ms) { Utilities.sleep(ms) }, ocena: T_sztucznyKierunek, blokada: { tryLock: function (ms) { return LockService.getScriptLock().tryLock(ms) }, releaseLock: function () { LockService.getScriptLock().releaseLock() } },
+  pamiec: { getProperty: function (k) { T_zyje(); return T_pam().getProperty(k) }, setProperty: function (k, v) { T_zyje(); T_pam().setProperty(k, v); if (T_przerwij === "zapis" && ++T_zapisy === 4) T_wylacz("zapis") } },
+  dane: function (r, ile, teraz) { T_zyje(); const a = "a_" + Math.floor(teraz / RDZEN.USTAWIENIA.krok); if (!T_od(a)) T_zap(a, teraz); return T_dane(r, ile, teraz) }, // chwila pierwszej analizy świecy
+  veto: function (r, b, x) { const stop = Math.floor(x.t / RDZEN.USTAWIENIA.krok) % 5 === 0; if (stop) T_zap("v_" + x.id, 1); return { blokada: stop } }, // próbne weto: sprawdza, czy blokada działa
+  wyslij: function (tekst) { T_zyje(); if (Math.random() < .1) throw new Error("udawana awaria"); // nic nie wychodzi: zostaje tylko ślad „dotarło”
+    T_zap("w_" + T_ID + "_" + T_nr++, tekst.split("\n").pop().slice(3) + (tekst.indexOf("WYJŚCIE") > 0 ? "|K" : "|W")); if (T_przerwij === "wysylka") T_wylacz("wysylka"); return true } });
+function T_trwa() { return !!T_od("od") && !T_od("koniec") && Date.now() < +T_od("od") + T.czas }
+function T_bieg(kto) { if (!T_od("od") || T_od("koniec")) return; if (!T_trwa()) { T_zap("koniec", +T_od("od") + T.czas); T_usun(); return }
+  T_zap("s_" + T_ID, kto + "|" + T_START); // ślad startu PRZED pracą: zatrzymane uruchomienie nie znika z raportu
+  const los = Math.random(); if (kto === "A") T_przerwij = los < .1 ? "zapis" : los < .2 ? "wysylka" : "";
+  let w; try { w = RDZEN.cykl(T_polaczenia) } catch (e) { w = "błąd " + String(e && e.message).slice(0, 60).replace(/\|/g, "/") }
+  if (!T_martwy) T_zap("e_" + T_ID, (Date.now() - T_START) + "|" + w) } // udawane wyłączenie nie zostawia śladu końca, jak prawdziwe
+function AFTEST_zadanieA() { T_bieg("A") }
+function AFTEST_zadanieB() { T_bieg("B") }
+function AFTEST_kolizja() { if (!T_trwa()) return; const b = LockService.getScriptLock(); let w; T_zap("ks_" + T_ID, T_START);
+  if (!b.tryLock(20000)) w = "bez blokady"; else { const a = Date.now(); T_zap("kto", T_ID); Utilities.sleep(3000); w = (T_od("kto") === T_ID ? "ok" : "KOLIZJA") + "~" + a + "~" + Date.now(); if (Math.random() < .5) b.releaseLock() } // co druga blokada celowo porzucona
+  T_zap("ke_" + T_ID, w) }
+function T_moje() { return ScriptApp.getProjectTriggers().filter(function (x) { return T.zadania.indexOf(x.getHandlerFunction()) >= 0 }) }
+function T_usun() { T_moje().forEach(function (x) { ScriptApp.deleteTrigger(x) }) }
+function T_klucze() { return T_pam().getKeys().filter(function (k) { return k.indexOf(T.p) === 0 }) }
+function T_wypisz(l) { const t = l.join("\n"); console.log(t); return t }
+function SPRAWDZ() { if (T_trwa()) return T_wypisz(["Test trwa, więc SPRAWDZ nic nie robi."]); const l = ["SPRAWDZ " + new Date().toISOString()], t = Date.UTC(2030, 2, 5), c = []; let a;
+  const x = AF.forecast(JSON.parse(T_dane("BTC/USDT", 1000, t)), "BTC/USDT"), y = AF.forecast(JSON.parse(T_dane("EUR/USD", 1000, t)), "EUR/USD"), s = [x.pr, x.avg, x.w, y.pr, y.avg, y.w].map(function (v) { return v.toFixed(9) }).join(";") + ";" + x.N + ";" + y.N;
+  l.push("Silnik: " + (s === T.wzorzec ? "identyczny z wzorcem" : "RÓŻNY " + s));
+  for (let i = 0; i < 5; i++) { a = Date.now(); RDZEN.USTAWIENIA.rynki.forEach(function (r) { AF.forecast(JSON.parse(T_dane(r, 1000, t + i * 9e5)), r) }); c.push(Date.now() - a) } l.push("Obliczenia 8 rynków, ms: " + c.join(", "));
+  try { a = Date.now(); for (let i = 0; i < 20; i++) { T_zap("x", i); T_od("x") } l.push("Zapis i odczyt pamięci, średnio ms: " + Math.round((Date.now() - a) / 20)) } finally { T_pam().deleteProperty(T.p + "x") }
+  a = Date.now(); const b = LockService.getScriptLock(); if (b.tryLock(1000)) b.releaseLock(); l.push("Blokada, ms: " + (Date.now() - a)); l.push("Inne harmonogramy w projekcie: " + (ScriptApp.getProjectTriggers().length - T_moje().length) + " (nie ruszam)"); return T_wypisz(l) }
+function START() { if (T_moje().length || T_trwa()) return T_wypisz(["Test już trwa. Nic nie zmieniam."]); if (T_klucze().length) return T_wypisz(["Są zapisy poprzedniego testu. Najpierw RAPORT, potem WYCZYSC. Nic nie zmieniam."]);
+  if (ScriptApp.getProjectTriggers().length > 9) return T_wypisz(["Za mało wolnych harmonogramów w projekcie. Nic nie zmieniam."]);
+  try { T_zap("od", Date.now()); for (let i = 0; i < 2; i++) ScriptApp.newTrigger(T.zadania[i]).timeBased().everyMinutes(5).create(); for (let i = 0; i < 9; i++) ScriptApp.newTrigger(T.zadania[2]).timeBased().after((1 + 20 * Math.floor(i / 3)) * 6e4).create() }
+  catch (e) { T_usun(); T_klucze().forEach(function (k) { T_pam().deleteProperty(k) }); return T_wypisz(["Start się nie udał, wszystko cofnięte: " + e.message]) }
+  return T_wypisz(["Start " + new Date().toISOString() + ". Możesz zamknąć stronę. Za dobę uruchom RAPORT."]) }
+function STOP() { const n = T_moje().length; if (T_od("od") && !T_od("koniec")) T_zap("koniec", Math.min(Date.now(), +T_od("od") + T.czas)); T_usun(); return T_wypisz(["Usunięte harmonogramy testu: " + n + ". Zapisy zostały, możesz uruchomić RAPORT."]) }
+function WYCZYSC() { if (T_moje().length || T_trwa()) return T_wypisz(["Test trwa. Najpierw STOP. Nic nie usuwam."]); const b = LockService.getScriptLock(); if (!b.tryLock(5000)) return T_wypisz(["Ostatnie zadanie jeszcze pracuje. Spróbuj za chwilę. Nic nie usuwam."]);
+  const k = T_klucze(); k.forEach(function (x) { T_pam().deleteProperty(x) }); b.releaseLock(); return T_wypisz(["Usunięte zapisy testu: " + k.length + "."]) }
+function T_roz(v) { if (!v.length) return "brak"; v = v.slice().sort(function (a, b) { return a - b }); const q = function (x) { return v[Math.min(v.length - 1, Math.floor(x * v.length))] }; return "min " + v[0] + ", mediana " + q(.5) + ", 95% " + q(.95) + ", maks " + v[v.length - 1] }
+// Tylko odczyt
+function RAPORT() { const wsz = T_pam().getProperties(), w = {}, l = ["RAPORT " + new Date().toISOString() + " (mechanizm, nie jakość strategii)"]; Object.keys(wsz).forEach(function (k) { if (k.indexOf(T.p) === 0) w[k.slice(T.p.length)] = wsz[k] });
+  const od = +w.od, teraz = Date.now(); if (!od) return T_wypisz(["Nie było testu."]); const kres = Math.min(+w.koniec || teraz, od + T.czas), ile = kres - od, grupa = function (p) { return Object.keys(w).filter(function (k) { return k.indexOf(p) === 0 }) };
+  const r = grupa("s_").map(function (k) { const id = k.slice(2), a = w[k].split("|"), e = w["e_" + id] ? w["e_" + id].split("|") : null; return { kto: a[0], t: +a[1], d: e ? +e[0] : null, w: e ? e[1] : w["p_" + id] ? "udawane wyłączenie: " + w["p_" + id] : teraz - a[1] < 42e4 ? "jeszcze trwa" : "PRZERWANE PRZEZ GOOGLE" } }).sort(function (a, b) { return a.t - b.t });
+  l.push("Czas testu, godzin: " + (ile / 36e5).toFixed(1) + (w.koniec ? " (zakończony)" : " (w toku)"));
+  ["A", "B"].forEach(function (z) { const v = r.filter(function (x) { return x.kto === z }), g = []; for (let i = 1; i < v.length; i++) g.push(Math.round((v[i].t - v[i - 1].t) / 1000)); l.push("Zadanie " + z + ": rozpoczętych " + v.length + " z ok. " + Math.floor(ile / 3e5) + "; odstęp s (powinno być 300): " + T_roz(g) + "; przerw ponad 10 min: " + g.filter(function (x) { return x > 600 }).length) });
+  const lic = {}; r.forEach(function (x) { lic[x.w] = (lic[x.w] || 0) + 1 }); l.push("Wyniki: " + JSON.stringify(lic)); l.push("Rozpoczęte bez zakończenia: " + r.filter(function (x) { return x.d === null }).length + ", w tym niewyjaśnione: " + (lic["PRZERWANE PRZEZ GOOGLE"] || 0));
+  const Q = RDZEN.USTAWIENIA.krok, op = grupa("a_").map(function (k) { return Math.round((+w[k] - +k.slice(2) * Q) / 1000) }); l.push("Od zamknięcia świecy do pierwszej analizy, s: " + T_roz(op) + "; świec bez analizy: " + Math.max(0, Math.floor(kres / Q) - Math.floor(od / Q) - op.length));
+  const kon = r.filter(function (x) { return x.d !== null }); l.push("Czas uruchomienia (tylko zakończone), ms: " + T_roz(kon.map(function (x) { return x.d }))); l.push("Razem minut na dobę, zakończone: " + (kon.reduce(function (a, x) { return a + x.d }, 0) / 6e4 * 864e5 / ile).toFixed(1) + " z 90");
+  let nak = 0; r.forEach(function (x, i) { if (x.d !== null && r[i + 1] && r[i + 1].t < x.t + x.d) nak++ }); l.push("Uruchomienia nałożone w czasie: " + nak);
+  const ks = grupa("ks_"), ke = grupa("ke_").map(function (k) { return w[k].split("~") }), prz = ke.filter(function (x) { return x.length === 3 }).sort(function (a, b) { return a[1] - b[1] }); let zl = prz.filter(function (x) { return x[0] !== "ok" }).length; for (let j = 1; j < prz.length; j++) if (+prz[j][1] < +prz[j - 1][2]) zl++;
+  const st = ks.map(function (k) { return +w[k] }).sort(function (a, b) { return a - b }); l.push("Próby kolizji: rozpoczęte " + ks.length + " z 9, zakończone " + ke.length + "; naruszenia blokady: " + zl + "; bez blokady: " + ke.filter(function (x) { return x[0] === "bez blokady" }).length + "; rozrzut startu trójek s: " + [0, 3, 6].map(function (i) { const v = st.slice(i, i + 3); return v.length === 3 ? Math.round((v[2] - v[0]) / 1000) : "?" }).join(", "));
+  const we = {}, wy = {}, cz = {}, s = w.stan ? JSON.parse(w.stan) : { otwarte: [], kolejka: [] }; let pw = 0; grupa("w_").forEach(function (k) { const a = w[k].split("|"), o = a[1] === "W" ? we : wy; if (o[a[0]]) pw++; o[a[0]] = 1 }); s.otwarte.forEach(function (p) { cz[p.id] = 1 }); s.kolejka.forEach(function (q) { cz[q.id.replace(/-K$/, "")] = 1 });
+  l.push("Sztuczne sygnały: wejść " + Object.keys(we).length + ", wyjść " + Object.keys(wy).length + ", otwartych lub w kolejce " + Object.keys(cz).length); l.push("ZGUBIONE WYJŚCIA: " + Object.keys(we).filter(function (x) { return !wy[x] && !cz[x] }).length);
+  l.push("Powtórki: " + pw + " (najwyżej tyle, ile wyłączeń: " + r.filter(function (x) { return x.d === null }).length + "); wyjścia bez dotarcia wejścia: " + Object.keys(wy).filter(function (x) { return !we[x] }).length + "; spóźnione, niewysłane wejścia: " + (s.spoznione || 0));
+  const v = grupa("v_"); l.push("Próbne weto: zablokowanych " + v.length + ", mimo to wysłanych " + v.filter(function (k) { return we[k.slice(2)] }).length); l.push("Błędy obsłużone (w tym udawane awarie wysyłki): " + (s.bledy || 0) + "; pamięć testu, bajty: " + JSON.stringify(w).length); return T_wypisz(l) }

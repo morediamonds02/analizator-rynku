@@ -2,28 +2,26 @@
 **Stan: test przygotowany i sprawdzony w symulacji. Na koncie Google jeszcze się nie odbył**, więc nie ma jeszcze żadnych prawdziwych pomiarów Google.
 Claude nie loguje się na konto właściciela: sesja Google dałaby dostęp także do poczty i plików. Właściciel wkleja jeden plik i sam udziela jednego pozwolenia.
 
-## Uruchomienie
-1. Skopiować całą treść `proby/apps-script/DO-WKLEJENIA.txt`.
-2. Otworzyć script.google.com, nowy projekt, usunąć przykładową funkcję, wkleić, zapisać.
-3. Wybrać funkcję `SPRAWDZ`, uruchomić, zezwolić. Pozwolenie ma dotyczyć **wyłącznie działania pod nieobecność właściciela** (harmonogram). Gdyby Google prosił o pocztę, Dysk lub połączenia z siecią: odmówić.
-4. Uruchomić `START`. Można zamknąć stronę.
-5. Po dobie uruchomić `RAPORT` i przesłać wynik.
-`STOP` kończy wcześniej, `WYCZYSC` usuwa zapisy. Test sam kasuje swój harmonogram po 24 godzinach.
+## Uruchomienie (dopiero po zgodzie właściciela)
+1. Nowy, osobny projekt na script.google.com.
+2. Ustawienia projektu → „Pokaż plik manifestu appsscript.json w edytorze”; wkleić treść `proby/apps-script/appsscript.json`.
+3. W pliku z kodem zastąpić przykładową funkcję treścią `proby/apps-script/DO-WKLEJENIA.txt`, zapisać.
+4. `SPRAWDZ`, zgoda, `START`, po dobie `RAPORT`. Na końcu `WYCZYSC`.
 
-## Co zmierzy
-| Warunek | Pomiar |
-|---|---|
-| Czas uruchamiania | obliczenia 8 rynków, pamięć, blokada, czas każdego uruchomienia, suma dobowa wobec 90 minut |
-| Opóźnienia harmonogramu | odstępy zadań co 5 minut, przerwy, czas od zamknięcia świecy do analizy |
-| Zachowanie po restarcie | każde uruchomienie zaczyna od zera i odtwarza stan z pamięci; część jest celowo przerywana przy zapisie albo tuż po wysyłce |
-| Podwójne uruchomienia | dwa jednakowe zadania co 5 minut i wspólny stan |
-| Kolizje | trzy razy po trzy zadania w tej samej minucie; część celowo porzuca blokadę |
+## Poprawki po uwagach właściciela
+| Uwaga | Było | Jest |
+|---|---|---|
+| 1. Blokada 26 testów | test ustawiał wspólny przełącznik na „dopuszczone” | przełącznika nie ma. `Produkcja.js` ma stałą, zamrożoną blokadę i nie wchodzi do pliku testu. Test ma osobny tryb, osobną pamięć i wiadomości „[TEST]” |
+| 1. Hard Veto | w próbie nie było go wcale | rdzeń wymaga weta: brak, błąd lub niejasna odpowiedź blokuje wejście. Test ma próbne weto. Właściwe Hard Veto 2.0 powstanie w Etapie 3 |
+| 2. Sztuczne kierunki | nazwa `ATRAPA_OCENY` | `T_sztucznyKierunek`: z numeru świecy; wynik silnika odrzucany; raport nie podaje skuteczności |
+| 3. Raport po przerwaniu | zapis dopiero na końcu: prawdziwe zatrzymanie znikało i wyglądało jak opóźnienie harmonogramu | ślad startu przed pracą, osobny ślad końca; raport pokazuje rozpoczęte bez zakończenia, osobno udawane i niewyjaśnione |
+| 4. Wyjście po niepotwierdzonym wejściu | poprawione wcześniej; wyjście przepadało jednak po dobie bez łączności | wyjście nigdy się nie przedawnia, a zaległe wstrzymuje nowe wejścia |
+| 6. Cudze dane | `WYCZYSC` kasował też klucz `stan`; harmonogramy rozpoznawane po zwykłych nazwach | tylko klucze i funkcje `AFTEST_…`; `WYCZYSC` nie działa w trakcie testu; `START` nie kasuje starego raportu, a nieudany cofa się w całości; czas testu nie rośnie po `STOP` |
 
-Czego nie zmierzy: połączeń z Binance i Twelve Data, prawdziwego Telegrama, pracy przez wiele tygodni ani prawdziwego wyłączenia serwera (jest udawane).
+Granice: uruchomienie zatrzymane jeszcze przed pierwszym zapisem nie zostawia śladu i wygląda jak pominięte. Po przerwaniu tuż po wysłaniu wiadomość może dojść dwa razy z tym samym numerem albo, rzadko, wyjście może dojść bez wejścia: to celowy wybór zamiast zgubienia wyjścia.
 
-## Zmiany po symulacji
-- Zadanie co 5 zamiast 15 minut: harmonogram Google nie jest zgrany z zamknięciem świecy, więc przy 15 minutach sygnał mógłby stale przychodzić spóźniony. Pełne obliczenia nadal tylko raz na nową świecę.
-- Poprawiony błąd: przerwanie tuż po wysłaniu wejścia i dłuższe opóźnienie mogło zgubić wiadomość o wyjściu.
+## Uprawnienia Google
+Jedno: `https://www.googleapis.com/auth/script.scriptapp` (harmonogramy tego projektu). Manifest podaje je wprost, więc Google nie dobiera uprawnień sam. Używane usługi: `ScriptApp` (tworzenie, lista i usuwanie harmonogramów), `PropertiesService` (pamięć projektu), `LockService`, `Utilities.sleep`. Bez poczty, Dysku, Arkuszy i połączeń z siecią. Google może sam wysłać właścicielowi e-mail o błędzie zadania.
 
 ## Kontrola bezpieczeństwa
 | Sprawdzenie | Wynik |
