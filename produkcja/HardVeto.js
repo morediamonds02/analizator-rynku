@@ -1,7 +1,10 @@
 /* HARD VETO, stan na etap badań: BLOKUJE KAŻDE rzeczywiste wejście, bez wyjątku i bez przełącznika.
    Nic nie jest podłączone. Nie ma tu pobierania, wysyłania, pamięci ani kodu testów na atrapach.
    Zgodę na wejście oznaczałoby wyłącznie blokada === false, a ten plik nigdzie takiej odpowiedzi nie tworzy.
-   Kontrola globalna: jej błąd blokuje wszystkie rynki i żaden rynek jej nie omija. Test rynkowy: jego niepowodzenie blokuje tylko ten rynek.
+   Kolejność, której nic nie omija:
+   1. globalnie: brakujący, uszkodzony lub sprzeczny wynik blokuje wszystkie rynki;
+   2. rynek: BRAK DANYCH lub NIEWYSTARCZAJĄCE DANE w dowolnym jego teście blokuje cały ten rynek;
+   3. hipoteza: test NIEZALICZONY lub STRATA POTWIERDZONA blokuje tylko wejścia oparte na tym teście.
    Nawet komplet zaliczonych testów niczego nie odblokuje: do tego trzeba zmienić ten plik, za osobną zgodą właściciela. */
 const HARD_VETO = (function () {
   "use strict";
@@ -19,7 +22,7 @@ const HARD_VETO = (function () {
   });
   const TESTY = Object.freeze(GLOBALNE.concat(Object.keys(RYNKOWE).reduce(function (a, r) { return a.concat(RYNKOWE[r]) }, [])));
   const ILE = 26, WARUNKI = Object.freeze(["liczebnosc", "holm", "A", "B", "AB", "pesym"]);
-  const ROZSTRZYGNIETE = Object.freeze(["ZALICZONA", "NIEZALICZONA", "STRATA POTWIERDZONA"]), BEZ_ODPOWIEDZI = Object.freeze(["BRAK DANYCH", "NIEWYSTARCZAJĄCE DANE"]);
+  const ROZSTRZYGNIETE = Object.freeze(["ZALICZONA", "NIEZALICZONA", "STRATA POTWIERDZONA"]);
   function pola(o, nazwy) { return !!o && typeof o === "object" && !Array.isArray(o) && Object.keys(o).sort().join() === nazwy.slice().sort().join() }
 
   // KONTROLA GLOBALNA. Zwraca powody blokady wszystkich rynków. Pusta lista NIE jest zgodą na wejście.
@@ -35,39 +38,56 @@ const HARD_VETO = (function () {
     TESTY.forEach(function (id) {
       const m = d.wyniki.filter(function (w) { return w && w.id === id }), w = m[0], zle = function (t) { l.push(id + ": " + t) };
       if (!m.length) return zle("brak wyniku"); if (m.length > 1) return zle("wynik podany więcej niż raz");
-      if (!pola(w, ["id", "status", "p", "warunki"])) return zle("wynik niekompletny");
+      // Budowa wyniku jest sprawdzana tak samo dla każdego statusu, także przy braku danych
+      if (!pola(w, ["id", "status", "p", "dolS", "warunki"])) return zle("wynik niekompletny");
+      const brak = w.status === "BRAK DANYCH", malo = w.status === "NIEWYSTARCZAJĄCE DANE", nazwy = id.slice(0, 2) === "P3" ? WARUNKI.concat("K") : WARUNKI;
+      if (!brak && !malo && ROZSTRZYGNIETE.indexOf(w.status) < 0) return zle("nieznany status");
       if (typeof w.p !== "number" || !(w.p >= 0 && w.p <= 1)) return zle("błędna wartość p");
-      if (BEZ_ODPOWIEDZI.indexOf(w.status) >= 0) { if (w.p !== 1) zle("test bez odpowiedzi musi mieć p równe 1"); return } // sam brak odpowiedzi blokuje rynek niżej
-      if (ROZSTRZYGNIETE.indexOf(w.status) < 0) return zle("nieznany status");
-      const nazwy = id.slice(0, 2) === "P3" ? WARUNKI.concat("K") : WARUNKI;
-      if (!pola(w.warunki, nazwy) || nazwy.some(function (n) { return typeof w.warunki[n] !== "boolean" })) return zle("warunki niekompletne");
-      if (!w.warunki.liczebnosc) return zle("status sprzeczny z liczbą sygnałów");
+      if ((brak || malo) && w.p !== 1) return zle("test bez odpowiedzi musi mieć p równe 1");
+      if (brak ? w.dolS !== null : typeof w.dolS !== "number" && !(malo && w.dolS === null)) return zle("błędna dolna granica przedziału");
+      if (!pola(w.warunki, nazwy)) return zle("warunki niekompletne");
+      // null oznacza „nie liczono” i jest dozwolone tylko tam, gdzie badanie rzeczywiście nie liczy warunku
+      if (nazwy.some(function (n) { const nieLiczono = brak && n !== "holm" || malo && n === "K"; return nieLiczono ? w.warunki[n] !== null : typeof w.warunki[n] !== "boolean" })) return zle("błędna wartość warunku");
+      if (brak) return;
+      if (w.warunki.liczebnosc === malo) return zle("status sprzeczny z liczbą sygnałów");
+      if (malo) return;
       if (nazwy.every(function (n) { return w.warunki[n] }) !== (w.status === "ZALICZONA")) return zle("status sprzeczny z warunkami");
     });
     if (l.length) return l;
-    // Korekta Holma obejmuje wszystkie 26 testów naraz, więc jest liczona od nowa i jej naruszenie blokuje wszystko
+    // Korekta Holma obejmuje 26 testów naraz. Jest liczona od nowa z samych wartości p i porównywana z polem warunki.holm KAŻDEGO testu, w obie strony.
+    // Według zamrożonych zasad warunek holm to: próg Holma zdany ORAZ dolna granica przedziału 95% w okresie S powyżej zera.
     const k = d.wyniki.slice().sort(function (a, b) { return a.p - b.p }); let stop = false;
-    k.forEach(function (w, i) { if (!(w.p < .05 / (ILE - i))) stop = true; if (stop && w.status === "ZALICZONA") l.push(w.id + ": sprzeczny z korektą Holma") });
+    k.forEach(function (w, i) {
+      if (!(w.p < .05 / (ILE - i))) stop = true;
+      const powinno = !stop && w.dolS !== null && w.dolS > 0;
+      if (w.warunki.holm !== powinno) l.push(w.id + ": warunki.holm = " + w.warunki.holm + ", a z przeliczenia wychodzi " + powinno);
+    });
     GLOBALNE.forEach(function (id) { const w = d.wyniki.filter(function (x) { return x.id === id })[0]; if (w.status !== "ZALICZONA") l.push(id + ": test globalny, " + w.status) });
     return l;
   }
 
-  // KONTROLA RYNKU. Zawsze zaczyna od globalnej; dopiero gdy ta nie ma zastrzeżeń, sprawdza wszystkie testy tego rynku.
+  // KONTROLA RYNKU. Zawsze zaczyna od globalnej. Potem: czy każdy test tego rynku ma odpowiedź.
   function rynkowe(rynek, tekst) {
     const g = globalne(tekst); if (g.length) return g.map(function (t) { return "GLOBALNIE: " + t });
     if (typeof rynek !== "string" || Object.keys(RYNKOWE).indexOf(rynek) < 0) return ["nieznany rynek"];
-    const l = []; JSON.parse(tekst).wyniki.forEach(function (w) { if (RYNKOWE[rynek].indexOf(w.id) >= 0 && w.status !== "ZALICZONA") l.push(rynek + ": " + w.id + ", " + w.status) });
+    const l = []; JSON.parse(tekst).wyniki.forEach(function (w) { if (RYNKOWE[rynek].indexOf(w.id) >= 0 && ROZSTRZYGNIETE.indexOf(w.status) < 0) l.push("RYNEK " + rynek + ": " + w.id + ", " + w.status) });
     return l;
+  }
+
+  // KONTROLA HIPOTEZY. Zawsze zaczyna od globalnej i rynku. Potem: czy zaliczono dokładnie ten test, na którym opiera się wejście.
+  function hipotezy(rynek, idTestu, tekst) {
+    const r = rynkowe(rynek, tekst); if (r.length) return r;
+    if (typeof idTestu !== "string" || RYNKOWE[rynek].indexOf(idTestu) < 0) return ["wejście nie wskazuje testu tego rynku"];
+    const w = JSON.parse(tekst).wyniki.filter(function (x) { return x.id === idTestu });
+    return w.length === 1 && w[0].status === "ZALICZONA" ? [] : ["HIPOTEZA " + idTestu + ": " + w[0].status];
   }
 
   // idTestu: na którym teście tego rynku opiera się wejście. Odpowiedź ma zawsze blokada: true, cokolwiek zostanie podane.
   function sprawdz(rynek, idTestu, tekst) {
     let powody = ["Etap badań: wszystkie rzeczywiste wejścia są zablokowane"];
-    try {
-      powody = powody.concat(rynkowe(rynek, tekst));
-      if (typeof rynek !== "string" || Object.keys(RYNKOWE).indexOf(rynek) < 0 || RYNKOWE[rynek].indexOf(idTestu) < 0) powody.push("wejście nie wskazuje testu tego rynku");
+    try { powody = powody.concat(hipotezy(rynek, idTestu, tekst));
     } catch (e) { powody = ["Etap badań: wszystkie rzeczywiste wejścia są zablokowane", "błąd sprawdzania"] }
     return { blokada: true, powody: powody };
   }
-  return Object.freeze({ sprawdz: sprawdz, globalne: globalne, rynkowe: rynkowe, TESTY: TESTY, GLOBALNE: GLOBALNE, RYNKOWE: RYNKOWE });
+  return Object.freeze({ sprawdz: sprawdz, globalne: globalne, rynkowe: rynkowe, hipotezy: hipotezy, TESTY: TESTY, GLOBALNE: GLOBALNE, RYNKOWE: RYNKOWE });
 })();
