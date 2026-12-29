@@ -1,4 +1,5 @@
 # Drugi audyt darmowych źródeł Forex (29.12.2026)
+> Aktualna rekomendacja: `WYBOR_DARMOWYCH_DOSTAWCOW.md`.
 Czytano tylko regulaminy, opisy i publiczne ustalenia innych osób. Nie pobrano cen, nie użyto kluczy, nie kontaktowano się z dostawcami. Zastępuje rekomendację z `AUDYT_DARMOWYCH_ZRODEL_FOREX.md`.
 
 ## Wniosek
